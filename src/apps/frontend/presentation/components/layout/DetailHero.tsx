@@ -20,7 +20,8 @@ import { HeroTrailerVideo } from '../home/HeroTrailerVideo';
 import { useHomeScrollTransition } from '../../hooks/useHomeScrollTransition';
 import {
     DETAIL_HERO_BLOCK_EVENT, DETAIL_HERO_BLOCK_VAR, DETAIL_SHEET_BODY_ATTR,
-    DETAIL_SHEET_GAP, DETAIL_VIDEO_CONTENT_OVERLAP, HERO_SPACER_ATTR,
+    DETAIL_SHEET_GAP, DETAIL_SHEET_TOP_RATIO,
+    DETAIL_VIDEO_CONTENT_OVERLAP, HERO_SPACER_ATTR,
     detailContentPin, detailContentTopLimit, detailHeroClip, detailNavGivesWay
 } from './detailSheet';
 
@@ -163,7 +164,11 @@ export function HeroFrame({
     const navAwayRef = useRef(false);
     // Estado del pin que ya está escrito en el DOM, para no tocar estilos que no
     // cambian: `applyPin` corre cuando hay cambios o animaciones.
-    const appliedPin = useRef({ pin: Number.NaN, clip: Number.NaN, fade: Number.NaN, blockH: Number.NaN, sheetTop: Number.NaN });
+    const appliedPin = useRef({ pin: Number.NaN, clip: Number.NaN, fade: Number.NaN, blockH: Number.NaN, sheetTop: Number.NaN, blur: 0, restSheetTop: 0, lastInnerH: 0 });
+    const backdropContainerRef = useRef<HTMLDivElement>(null);
+    // Ref para leer trailerState dentro de applyPin sin añadirlo como dependencia.
+    const trailerStateRef = useRef(trailerState);
+    trailerStateRef.current = trailerState;
     const sheetEl = useRef<HTMLElement | null>(null);
     // Hijos del bloque que ocupan sitio en el flujo. Se recuerdan porque
     // `getComputedStyle` fuerza un recálculo de estilos y esto va por fotograma.
@@ -287,6 +292,15 @@ export function HeroFrame({
         }) : 0;
 
         if (pin !== applied.pin) {
+            // Primera vez que se encuentra la hoja: animar en vez de saltar.
+            // Sin animación el contenido aparece "subido" de golpe; con ella se
+            // asienta igual que cuando el tráiler pasa de pequeño a grande.
+            if (Number.isNaN(applied.pin)) {
+                content.style.transition = 'transform 420ms cubic-bezier(0.16, 1, 0.3, 1)';
+                setTimeout(() => {
+                    if (content.isConnected) content.style.transition = '';
+                }, 480);
+            }
             content.style.transform = pin === 0 ? '' : `translateY(${pin}px)`;
             applied.pin = pin;
             changed = true;
@@ -305,6 +319,38 @@ export function HeroFrame({
             fadeRef.current.style.backgroundImage = detailFade(fade);
             applied.fade = fade;
             changed = true;
+        }
+
+        // Desenfoque progresivo del backdrop conforme el panel sube: solo en
+        // táctil (en escritorio el panel no "sube" de la misma manera). El
+        // progreso va de 0 (panel en reposo al 48 %) a 1 (panel en lo alto de la
+        // pantalla), dando un máximo de 10 px de blur que el navegador compone en
+        // GPU. Se aplica al contenedor del backdrop, no al del contenido, para
+        // que el título y los botones del hero sigan nítidos.
+        if (r.touch && backdropContainerRef.current) {
+            const trailerActive = trailerStateRef.current !== 'idle';
+            // La posición de reposo se lee del CSS del panel (el valor real de
+            // `svh * 0.54`), no de `window.innerHeight * ratio`: en iOS Safari
+            // la barra de dirección puede ocultarse y `innerHeight` crece por
+            // encima de `svh`, dando un blur falso aunque el panel no se haya
+            // movido. Se recalcula solo cuando cambia el alto del viewport.
+            if (applied.lastInnerH !== window.innerHeight) {
+                const cssTop = Number.parseFloat(getComputedStyle(sheet).top);
+                applied.restSheetTop = Number.isFinite(cssTop) && cssTop > 0 ? cssTop : 0;
+                applied.lastInnerH = window.innerHeight;
+            }
+            const restTop = applied.restSheetTop > 0 ? applied.restSheetTop : sheetScreenTop;
+            const traveled = Math.max(0, restTop - sheetScreenTop);
+            const progress = restTop > 0 ? Math.min(1, traveled / restTop) : 0;
+            // Con tráiler activo no se difumina el backdrop: el vídeo tiene que
+            // verse nítido. Si venía con blur aplicado, se limpia.
+            const newBlur = trailerActive ? 0 : Math.round(progress * 100) / 10;
+            if (Math.abs(newBlur - applied.blur) > 0.05) {
+                backdropContainerRef.current.style.filter =
+                    newBlur > 0.1 ? `blur(${newBlur}px)` : '';
+                applied.blur = newBlur;
+                changed = true;
+            }
         }
 
         // La nav cede su franja si el bloque la invade: pasa cuando la hoja
@@ -496,11 +542,14 @@ export function HeroFrame({
                     willChange: 'opacity, height'
                 }}
             >
-                <div style={{
-                    position: 'absolute', top: 0, left: 0, right: 0, height: backdropHeight ?? '100%', overflow: 'hidden',
-                    transition: 'height 500ms cubic-bezier(0.25, 1, 0.5, 1)',
-                    willChange: 'height'
-                }}>
+                <div
+                    ref={backdropContainerRef}
+                    style={{
+                        position: 'absolute', top: 0, left: 0, right: 0, height: backdropHeight ?? '100%', overflow: 'hidden',
+                        transition: 'height 500ms cubic-bezier(0.25, 1, 0.5, 1)',
+                        willChange: 'height, filter'
+                    }}
+                >
                     <Backdrop src={backdrop} srcs={backdrops} sharp blurred={blurred} bottomFade={false} />
 
                     {trailerSource && trailerState !== 'idle' && (

@@ -96,15 +96,15 @@ describe('useDetailHeroHeader', () => {
         host = null;
     });
 
-    it('en móvil vertical usa el póster y el bloque reducido al 70%', async () => {
+    it('en móvil vertical usa el póster y el bloque reducido al 75%', async () => {
         state.portrait = true;
         state.wide = false;
         const el = await mount(baseOptions);
 
         expect(el.querySelector('[data-testid="backdrop"]')?.textContent).toBe('poster.jpg');
         expect(el.querySelector('[data-testid="backdrops"]')?.textContent).toBe('');
-        expect(el.querySelector('[data-testid="height"]')?.textContent).toContain('70 / 100');
-        expect(el.querySelector('[data-testid="backdropHeight"]')?.textContent).toContain('0.65');
+        expect(el.querySelector('[data-testid="height"]')?.textContent).toContain('75 / 100');
+        expect(el.querySelector('[data-testid="backdropHeight"]')?.textContent).toContain('0.70');
         expect(el.querySelector('[data-testid="scrim"]')?.textContent).toBe('1');
         // El aviso de scroll se quita en vertical: el contenido ya se ve.
         expect(el.querySelector('[data-testid="footer"]')?.textContent).toBe('no');
@@ -119,7 +119,7 @@ describe('useDetailHeroHeader', () => {
         expect(el.querySelector('[data-testid="backdrop"]')?.textContent).toBe('backdrop.jpg');
         expect(el.querySelector('[data-testid="backdrops"]')?.textContent).toBe('b1.jpg,b2.jpg');
         // El layout "mobileFrame" sigue mandado por portrait: hero reducido.
-        expect(el.querySelector('[data-testid="height"]')?.textContent).toContain('70 / 100');
+        expect(el.querySelector('[data-testid="height"]')?.textContent).toContain('75 / 100');
     });
 
     it('en apaisado usa el backdrop y conserva la rotación de fondos', async () => {
@@ -146,7 +146,10 @@ describe('useDetailHeroHeader', () => {
 
         expect(el.querySelector('[data-testid="height"]')?.textContent).toContain('56.25vw');
         expect(el.querySelector('[data-testid="floating"]')?.textContent).toBe('sí');
-        expect(el.querySelector('[data-testid="left"]')?.textContent).toBe('sí');
+        // En vertical NO se fuerza la alineación a la izquierda: el play
+        // flotante vive centrado y, si el bloque se apoyara a la izquierda,
+        // el logo y ese botón no compartirían eje al pausar.
+        expect(el.querySelector('[data-testid="left"]')?.textContent).toBe('no');
         // Mientras corre, el vídeo conserva el degradado que lo funde al negro.
         expect(el.querySelector('[data-testid="scrim"]')?.textContent).toBe('1');
         // El bloque se reduce al logo mientras el tráiler corre: es lo que se

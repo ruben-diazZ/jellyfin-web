@@ -17,6 +17,10 @@ import { useHomeScrollTransition } from '../hooks/useHomeScrollTransition';
 import type { Navigate } from '../../app/router';
 
 const HERO_AUTOPLAY_MS = 8000;
+// Cuánto aguanta el tráiler pausado antes de volver al estado inicial. Mismo
+// patrón que la ficha de detalle (`useDetailHeroHeader`): si la pausa se
+// alarga, el carrusel vuelve a la carátula en vez de dejar el vídeo esperando.
+const PAUSED_TRAILER_REVERT_MS = 5000;
 
 const ROOT_PAGE_STYLE: React.CSSProperties = { position: 'relative', width: '100%', minHeight: '100vh', background: '#000' };
 const EMPTY_PAGE_STYLE: React.CSSProperties = { background: '#000', color: '#fff', minHeight: '100vh' };
@@ -81,6 +85,17 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
     useEffect(() => {
         heroTrailerVM.onHeroOffscreen(trans.progress > 0);
     }, [trans.progress]);
+
+    // Si la pausa se alarga, se suelta el tráiler y vuelve a la carátula: el
+    // vídeo pausado sin interacción se queda esperando y confunde (no es el
+    // estado de "navego por la Home"). Reanudar antes de tiempo cancela el
+    // temporizador.
+    const trailerPausedActive = heroTrailerVM.state.value !== 'idle' && heroTrailerVM.isPaused.value;
+    useEffect(() => {
+        if (!trailerPausedActive) return;
+        const t = setTimeout(() => heroTrailerVM.reset(), PAUSED_TRAILER_REVERT_MS);
+        return () => clearTimeout(t);
+    }, [trailerPausedActive]);
 
     const goSlide = useCallback(
         (n: number) => {

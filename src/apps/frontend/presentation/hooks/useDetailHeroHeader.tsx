@@ -84,10 +84,14 @@ export function useDetailHeroHeader({
     const isTrailerActive = !!trailerTarget && trailer.isActive;
     const ctx = useItemContextMenu(contextMenu);
 
-    // Con tráiler el bloque se va a la esquina; sin él, manda la alineación de
-    // la ficha (película centra siempre, serie respeta su colocación).
-    const left = isTrailerActive
-        || (align === 'inline' && layout.inlineJustify === 'flex-start');
+    // Con tráiler el bloque se va a la esquina solo en apaisado. En vertical
+    // el hero se reparte como columna centrada (logo arriba, botón de play
+    // flotante abajo) y el play flotante va siempre centrado: si el bloque
+    // forzara alineación a la izquierda, el logo y ese botón no compartirían
+    // eje y se leerían descuadrados. Sin tráiler: en portrait se centra
+    // siempre; en landscape la serie respeta la colocación elegida.
+    const left = (isTrailerActive && !isMobilePortrait)
+        || (!isMobilePortrait && align === 'inline' && layout.inlineJustify === 'flex-start');
 
     // La elección de imagen va por proporción, no por orientación: en un
     // viewport casi cuadrado (tablet vertical) el backdrop 16:9 aún compone
@@ -134,10 +138,13 @@ export function useDetailHeroHeader({
     // contenido suba y el play flotante quede justo debajo del vídeo. Los 12px
     // de más dejan el botón un poco por debajo del backdrop. Pausado, el alto
     // lo calcula HeroFrame con el bloque ya medido.
+    // Sin tráiler: 75 % de alto (antes 70 %) para mostrar más backdrop y que el
+    // bloque de contenido quede más abajo —con más imagen visible por encima— al
+    // seguir anclado justo sobre el panel (que arranca al 48 % de pantalla).
     const portraitHeight = isTrailerActive && !pausedBelowVideo ?
         'calc(56.25vw + 12px)' :
-        'calc(var(--jfp-viewport-h, 100vh) * 70 / 100)';
-    const portraitBackdropHeight = isTrailerActive ? '56.25vw' : 'calc(var(--jfp-viewport-h, 100vh) * 0.65)';
+        'calc(var(--jfp-viewport-h, 100vh) * 75 / 100)';
+    const portraitBackdropHeight = isTrailerActive ? '56.25vw' : 'calc(var(--jfp-viewport-h, 100vh) * 0.70)';
 
     const mobile = mobileFrame && isMobilePortrait;
 

@@ -154,6 +154,16 @@ describe('detailSheetRest', () => {
         expect(detailSheetRest()).toBe(230);
     });
 
+    it('no se cree una banda más alta que la ventana (entrada de página)', () => {
+        // Mientras corre `jfp-slide-in`, el `transform` del wrapper hace que la
+        // banda `fixed` se mida contra el documento entero: 410 + 820 = 1230
+        // en una ventana de 1000. El hueco son los 300 reales, no 530.
+        mountHero(700);
+        mountSheet(410, 820, 300);
+
+        expect(detailSheetRest()).toBe(300);
+    });
+
     it('es 0 sin hero (otras páginas)', () => {
         expect(detailSheetRest()).toBe(0);
     });

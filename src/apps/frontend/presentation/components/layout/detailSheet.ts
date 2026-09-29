@@ -25,6 +25,14 @@
 /** Fracción del alto de ventana donde se ancla el borde superior del panel. */
 export const DETAIL_SHEET_TOP_RATIO = 0.48;
 
+/**
+ * Fracción táctil: en móvil portrait el panel baja un poco más para que el
+ * bloque del hero (logo, metadatos, play) quede más centrado visualmente en
+ * pantallas cortas (≤ 425 px). No puede superar 0.55 sin violar
+ * DETAIL_SHEET_REST_RATIO con el hero al 75 %.
+ */
+export const DETAIL_SHEET_TOP_RATIO_TOUCH = 0.54;
+
 /** Hueco entre el bloque del hero y el borde superior del panel. */
 export const DETAIL_SHEET_GAP = 20;
 
@@ -43,7 +51,7 @@ export const DETAIL_VIDEO_CONTENT_OVERLAP = '10vw';
  */
 export function detailSheetTop(touch: boolean): string {
     return touch ?
-        `calc(var(--jfp-viewport-h, 100vh) * ${DETAIL_SHEET_TOP_RATIO})` :
+        `calc(var(--jfp-viewport-h, 100vh) * ${DETAIL_SHEET_TOP_RATIO_TOUCH})` :
         `${DETAIL_SHEET_TOP_RATIO * 100}vh`;
 }
 
@@ -148,7 +156,14 @@ export function detailSheetRest(): number {
     // Se mide contra el borde de la banda (la referencia real de la hoja), no
     // contra la ventana, para que las dos cuentas usen el mismo alto.
     const fallback = document.documentElement.clientHeight || window.innerHeight;
-    const bottom = detailBandBottom() ?? fallback;
+    // El borde de la banda es el del viewport, pero mientras corre la entrada
+    // de página (`jfp-slide-in` en App.tsx) el wrapper lleva `transform` y pasa
+    // a ser containing block de la banda `fixed`: su `bottom: 0` se resuelve
+    // contra el alto del documento (~962 px) y no contra la ventana (715), así
+    // que se cree 576 px de alto. Ese sobrante inflaba el hueco del hero (426
+    // en vez de 179) y la hoja estiraba una pestaña corta hasta media pantalla,
+    // con el bloque pegado al techo. Nunca puede pasar del viewport.
+    const bottom = Math.min(detailBandBottom() ?? fallback, fallback);
     const free = bottom - heroBottom;
     return free >= bottom * DETAIL_SHEET_REST_RATIO ? free : 0;
 }

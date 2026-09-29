@@ -1,0 +1,177 @@
+version: '3.8'
+
+services:
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - ./docker-config/sonarr:/config
+      - ./docker-media:/media # Mapeamos la carpeta de medios principal para permitir hardlinks (por ej: /media/series y /media/downloads)
+    ports:
+      - 8989:8989
+    restart: unless-stopped
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - ./docker-config/radarr:/config
+      - ./docker-media:/media # Igual que en Sonarr, para /media/peliculas y /media/downloads
+    ports:
+      - 7878:7878
+    restart: unless-stopped
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - ./docker-config/bazarr:/config
+      - ./docker-media:/media # Necesita acceso a la misma ruta de medios para encontrar los archivos
+    ports:
+      - 6767:6767
+    restart: unless-stopped
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    # El DNS del host devuelve NXDOMAIN/127.0.0.1 para varios trackers (1337x).
+    # Con un resolutor público el contenedor sí resuelve; anidex queda muerto
+    # igualmente (devuelve loopback en todos los resolutores).
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    volumes:
+      - ./docker-config/prowlarr:/config
+    ports:
+      - 9696:9696
+    restart: unless-stopped
+
+  # Muchos trackers españoles están tras Cloudflare; FlareSolverr resuelve el reto
+  # para Prowlarr y para el puente torznab-es. No expone puerto al exterior, se usa
+  # por red interna.
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    environment:
+      - LOG_LEVEL=info
+      - TZ=Europe/Madrid
+    # Mismo motivo que en prowlarr: Chromium resuelve por su cuenta y el DNS
+    # del host filtra algunos trackers.
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    ports:
+      - 8191:8191
+    restart: unless-stopped
+
+  # Puente Torznab propio para trackers en castellano que Prowlarr ya no soporta
+  # (EliteTorrent). Prowlarr lo consume como "Generic Torznab" y lo reenvía a los *arr.
+  torznab-es:
+    image: python:3.13-slim
+    container_name: torznab-es
+    environment:
+      - TORZNAB_API_KEY=es_torznab_2026
+      - ELITE_BASE=https://www.elitetorrent.wf
+      - FLARESOLVERR_URL=http://flaresolverr:8191
+      - PYTHONUNBUFFERED=1
+      - TZ=Europe/Madrid
+    volumes:
+      - ./docker-config/torznab-es:/app # Contiene bridge.py (montado en caliente)
+    ports:
+      - 9118:9118
+    command: python /app/bridge.py
+    restart: unless-stopped
+
+  trailarr:
+    image: nandyalu/trailarr:latest
+    container_name: trailarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - ./docker-config/trailarr:/config # La app guarda su configuración/BD en /config (APP_DATA_DIR), no en /app/data
+      - ./docker-media:/media # Necesita acceso a las películas y series para guardar los trailers junto a ellas
+    ports:
+      - 7889:7889
+    restart: unless-stopped
+
+  # Seerr es la continuación de Jellyseerr (mismo proyecto, renombrado; imagen
+  # ghcr.io/seerr-team/seerr). Migra los datos de Jellyseerr automáticamente al
+  # arrancar la primera vez. El contenedor nuevo:
+  #   - corre como usuario 'node' (UID 1000), así que el appdata debe ser suyo;
+  #   - ya no trae PID 1 propio, de ahí init:true;
+  #   - corre endurecido (cap_drop ALL + no-new-privileges).
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    environment:
+      - LOG_LEVEL=debug
+      - TZ=Europe/Madrid
+      - PORT=5055
+    volumes:
+      - ./docker-config/seerr:/app/config
+    ports:
+      - 5055:5055
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+      - WEBUI_PORT=8085 # Usamos el puerto 8085 porque el 8080 está reservado para el dev server de jellyfin-web
+    volumes:
+      - ./docker-config/qbittorrent:/config
+      - ./docker-media:/media # Mapeado unificado igual que los demás para hardlinks perfectos
+    ports:
+      - 8085:8085
+      - 6881:6881
+      - 6881:6881/udp
+    restart: unless-stopped
+
+  # Cliente de descarga via AllDebrid. Expone la misma API que qBittorrent,
+  # así Radarr/Sonarr lo usan como cliente torrent normal. Los magnets los
+  # resuelve AllDebrid (caché instantánea) y los descarga a /media/descargas.
+  rdtclient:
+    image: rogerfar/rdtclient:2
+    container_name: rdtclient
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - ./docker-config/rdtclient:/data
+      - ./docker-media:/media
+    ports:
+      - 6500:6500
+    restart: unless-stopped

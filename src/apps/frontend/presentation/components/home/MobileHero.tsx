@@ -43,6 +43,77 @@ import { useTrailerPeek } from '../../hooks/useTrailerPeek';
 // Distancia máxima en px para que un toque cuente como tap (no micro-drag).
 const TAP_MAX_DIST = 10;
 const TRAILER_HINT_KEY = 'jfp-trailer-hint-shown';
+// Cuánto aguanta el tráiler pausado antes de volver al estado inicial. Mismo
+// patrón que la ficha de detalle (`useDetailHeroHeader`): la pausa es un
+// respiro, si se alarga la Home vuelve a la carátula en vez de dejar el vídeo
+// esperando indefinidamente.
+const PAUSED_TRAILER_REVERT_MS = 5000;
+
+function renderLogo({
+    slide, logoMax, logoMaxWidth, logoScale, easing, landscape, short, tablet, onClick
+}: {
+    slide: CarouselSlide;
+    logoMax: string;
+    logoMaxWidth: string;
+    logoScale: number;
+    easing: string;
+    landscape: boolean;
+    short: boolean;
+    tablet: boolean;
+    /**
+     * Qué pasa al pulsar el logo. En idle navega a la ficha; con tráiler, el
+     * toque pausa o reanuda (que un tap para pausar acabe navegando confunde).
+     */
+    onClick: () => void;
+}) {
+    const content = slide.logo ? (
+        <img
+            src={slide.logo}
+            alt={slide.title}
+            decoding='async'
+            style={{
+                maxWidth: logoMaxWidth,
+                maxHeight: logoMax,
+                width: 'auto',
+                height: 'auto',
+                objectFit: 'contain',
+                filter: 'drop-shadow(0 3px 24px rgba(0, 0, 0, 0.6))',
+                display: 'block',
+                // El asomo en reproducción encoge el logo sin tocar su caja:
+                // así el play no se mueve.
+                transform: `scale(${logoScale})`,
+                transition: `transform 550ms ${easing}`
+            }}
+        />
+    ) : (
+        <h1 style={{
+            fontFamily: T.ui,
+            fontSize: !landscape ? 'clamp(20px, 6vw, 32px)' : (short ? 'clamp(24px, 5vh, 34px)' :
+                (tablet ? 'clamp(40px, 6vw, 72px)' : 'clamp(30px, 9vw, 46px)')),
+            lineHeight: 1.02,
+            margin: 0,
+            fontWeight: 300,
+            letterSpacing: -0.5,
+            textShadow: '0 2px 24px rgba(0, 0, 0, 0.5)',
+            textWrap: 'balance',
+            overflow: 'hidden',
+            display: '-webkit-box',
+            WebkitLineClamp: 3,
+            WebkitBoxOrient: 'vertical'
+        }}>
+            {slide.title}
+        </h1>
+    );
+    return (
+        <TextButton
+            onClick={onClick}
+            label={slide.title}
+            style={{ display: 'block', maxWidth: '100%' }}
+        >
+            {content}
+        </TextButton>
+    );
+}
 
 type Props = {
     slides: CarouselSlide[];
@@ -138,15 +209,14 @@ export function MobileHero({
         if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
     }, []);
 
-    const onHeroClick = (e: React.MouseEvent) => {
-        if (swiped.current) { swiped.current = false; return; }
-        if ((e.target as HTMLElement).closest('button, a, [data-jfp-nav]')) {
-            revealInfo();
-            return;
-        }
+    /**
+     * Pausa o reanuda el tráiler mostrando el icono fugaz de confirmación. Lo
+     * comparten el tap en zona vacía del hero y el tap sobre el logo cuando
+     * hay tráiler activo: el logo deja de navegar para no secuestrar los
+     * clicks que buscan pausar.
+     */
+    const toggleWithFeedback = () => {
         if (!onToggleTrailer) return;
-        // El icono solo tiene sentido con el tráiler en marcha: en idle el
-        // toque lo vuelve a arrancar (lo decide el ViewModel).
         if (isTrailerActive) {
             const icon: 'pause' | 'play' = isPaused ? 'play' : 'pause';
             setFeedbackType(icon);
@@ -157,6 +227,15 @@ export function MobileHero({
             }, 700);
         }
         onToggleTrailer();
+    };
+
+    const onHeroClick = (e: React.MouseEvent) => {
+        if (swiped.current) { swiped.current = false; return; }
+        if ((e.target as HTMLElement).closest('button, a, [data-jfp-nav]')) {
+            revealInfo();
+            return;
+        }
+        toggleWithFeedback();
     };
 
     if (!slide) return null;
@@ -347,49 +426,16 @@ export function MobileHero({
                         willChange: 'opacity, transform'
                     }}
                 >
-                    <TextButton
-                        onClick={goDetail}
-                        label={slide.title}
-                        style={{ display: 'block', maxWidth: '100%' }}
-                    >
-                        {slide.logo ? (
-                            <img
-                                src={slide.logo}
-                                alt={slide.title}
-                                decoding='async'
-                                style={{
-                                    maxWidth: logoMaxWidth,
-                                    maxHeight: logoMax,
-                                    width: 'auto',
-                                    height: 'auto',
-                                    objectFit: 'contain',
-                                    filter: 'drop-shadow(0 3px 24px rgba(0, 0, 0, 0.6))',
-                                    // El asomo en reproducción encoge el logo sin
-                                    // tocar su caja: así el play no se mueve.
-                                    transform: `scale(${logoScale})`,
-                                    transition: `transform 550ms ${easing}`
-                                }}
-                            />
-                        ) : (
-                            <h1 style={{
-                                fontFamily: T.ui,
-                                fontSize: !landscape ? 'clamp(20px, 6vw, 32px)' : (short ? 'clamp(24px, 5vh, 34px)' :
-                                    (tablet ? 'clamp(40px, 6vw, 72px)' : 'clamp(30px, 9vw, 46px)')),
-                                lineHeight: 1.02,
-                                margin: 0,
-                                fontWeight: 300,
-                                letterSpacing: -0.5,
-                                textShadow: '0 2px 24px rgba(0, 0, 0, 0.5)',
-                                textWrap: 'balance',
-                                overflow: 'hidden',
-                                display: '-webkit-box',
-                                WebkitLineClamp: 3,
-                                WebkitBoxOrient: 'vertical'
-                            }}>
-                                {slide.title}
-                            </h1>
-                        )}
-                    </TextButton>
+                    {/* Con el tráiler activo el logo deja de navegar a la
+                        ficha: el peek activa su `pointer-events` antes del
+                        click, así que un tap para pausar caería en el botón
+                        del logo y se iría a la ficha. Durante el tráiler el
+                        toque es siempre para pausar/reanudar. */}
+                    {renderLogo({
+                        slide, logoMax, logoMaxWidth, logoScale, easing,
+                        landscape, short, tablet,
+                        onClick: mode === 'idle' ? goDetail : toggleWithFeedback
+                    })}
 
                     {isContinue && slide.season != null && (
                         <div style={{
@@ -458,36 +504,17 @@ export function MobileHero({
                         gap: 20,
                         animation: 'jfp-fade-in 0.35s ease-out both'
                     }}>
-                        {/* Logo centrado */}
-                        <TextButton onClick={goDetail} label={slide.title}>
-                            {slide.logo ? (
-                                <img
-                                    src={slide.logo}
-                                    alt={slide.title}
-                                    decoding='async'
-                                    style={{
-                                        maxWidth: logoMaxWidth,
-                                        maxHeight: logoMax,
-                                        width: 'auto',
-                                        height: 'auto',
-                                        objectFit: 'contain',
-                                        filter: 'drop-shadow(0 3px 24px rgba(0,0,0,0.6))',
-                                        display: 'block'
-                                    }}
-                                />
-                            ) : (
-                                <span style={{
-                                    fontFamily: T.ui,
-                                    fontSize: !landscape ? 'clamp(20px, 6vw, 32px)' : (short ? 'clamp(24px, 5vh, 34px)' :
-                                        (tablet ? 'clamp(40px, 6vw, 72px)' : 'clamp(30px, 9vw, 46px)')),
-                                    fontWeight: 300,
-                                    letterSpacing: -0.5,
-                                    textShadow: '0 2px 24px rgba(0,0,0,0.5)'
-                                }}>
-                                    {slide.title}
-                                </span>
-                            )}
-                        </TextButton>
+                        {/* Pausado, el logo SÍ navega a la ficha: es el
+                            atajo cuando el usuario mira el vídeo y decide
+                            abrirla. Lo que no debe pasar es que el tap que
+                            pausa acabe aquí: eso se evita porque el bloque
+                            grande (que es el peek del tráiler) ya no navega.
+                            Para reanudar basta con tocar fuera del logo. */}
+                        {renderLogo({
+                            slide, logoMax, logoMaxWidth, logoScale: 1, easing,
+                            landscape, short, tablet,
+                            onClick: goDetail
+                        })}
 
                         {/* Play centrado al 100% */}
                         <PlayBtn

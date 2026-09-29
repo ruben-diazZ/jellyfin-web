@@ -125,28 +125,38 @@ function MovieHero({
                         genres={getHeroGenres(movie)}
                         navigate={navigate}
                         fontSize={r.touch ? 10 : 12}
-                        marginBottom={short ? 8 : r.touch ? 16 : 26}
+                        marginBottom={short ? 8 : isMobilePortrait ? 18 : r.touch ? 16 : 26}
                         justifyContent={left ? 'flex-start' : 'center'}
                         // En portrait: géneros en una sola fila, nunca wrap.
                         singleRow={isMobilePortrait}
                     />
                 )}
 
+                {/* En portrait móvil se usan las mismas medidas que la ficha de
+                    serie para que el bloque (logo + metadatos + play) ocupe la
+                    misma altura en ambas fichas: con tamaños distintos el
+                    bloque de película queda más alto y el topLimit lo empuja
+                    hacia arriba, dejándolo descolocado respecto a series. */}
                 <HeroTitle
                     logo={movie.logo}
                     title={movie.title}
                     align={left ? 'left' : 'center'}
-                    logoMaxWidth={trailerPeek ? 'min(56vw, 220px)' : (r.touch ? 'min(78vw, 325px)' : (left ? 320 : 520))}
+                    logoMaxWidth={trailerPeek ? 'min(56vw, 220px)' : (isMobilePortrait ? 'min(78vw, 305px)' : (r.touch ? 'min(78vw, 325px)' : (left ? 320 : 520)))}
                     logoMaxHeight={trailerPeek ? 'min(8vh, 52px)' :
-                        (r.touch ? (short ? 'min(20vh, 58px)' : 'min(15vh, 100px)') : (left ? 110 : 180))}
+                        (isMobilePortrait ? (short ? 'min(20vh, 58px)' : 'min(14vh, 94px)') :
+                            (r.touch ? (short ? 'min(20vh, 58px)' : 'min(15vh, 100px)') : (left ? 110 : 180)))}
                     logoShadow='rgba(0,0,0,0.6)'
                     fontSize={
                         trailerPeek ? 'clamp(20px, 5vw, 30px)' :
-                            short ? 'clamp(22px, 5.5vh, 36px)' :
-                                r.touch ? 'clamp(33px, 8vw, 58px)' : (left ? 'clamp(44px, 6vw, 85px)' : 'clamp(74px, 9vw, 135px)')
+                            short ? 'clamp(22px, 5.5vh, 34px)' :
+                                isMobilePortrait ? 'clamp(31px, 7vw, 54px)' :
+                                    r.touch ? 'clamp(33px, 8vw, 58px)' : (left ? 'clamp(44px, 6vw, 85px)' : 'clamp(74px, 9vw, 135px)')
                     }
                     letterSpacing={r.touch ? -1 : -2}
-                    balance
+                    // En portrait móvil se omite `balance`: equilibra líneas en
+                    // títulos sin logo, pero puede partir el h1 en una línea
+                    // extra y hacer el bloque más alto que el de la serie.
+                    balance={!isMobilePortrait}
                 />
 
                 {!minimal && !trailerPeek && (
@@ -158,7 +168,7 @@ function MovieHero({
                         ageRating={movie.rating.age}
                         imdbRating={movie.rating.imdb}
                         align={left ? 'left' : 'center'}
-                        marginTop={short ? 8 : r.touch ? 14 : 22}
+                        marginTop={short ? 8 : isMobilePortrait ? 12 : r.touch ? 14 : 22}
                     />
                 )}
 
@@ -171,7 +181,7 @@ function MovieHero({
                         text={movie.synopsis}
                         // El mismo tope que el logo: el párrafo se lee alineado
                         // con la imagen de cabecera.
-                        maxWidth={r.touch ? 'min(78vw, 325px)' : 520}
+                        maxWidth={isMobilePortrait ? 'min(78vw, 305px)' : (r.touch ? 'min(78vw, 325px)' : 520)}
                         align={left ? 'left' : 'center'}
                         fontSize={r.touch ? 13 : 14}
                         marginTop={short ? 10 : r.touch ? 12 : 20}
@@ -179,11 +189,16 @@ function MovieHero({
                 )}
 
                 <HeroActionsRow
-                    center={!left}
+                    // En portrait se deja sin centrar para igualar el bloque de
+                    // la ficha de serie: el blockStyle padre ya centra la caja
+                    // cuando `left` es falso, así que el `justifyContent:center`
+                    // añadía un ancho invisible que subía el borde superior del
+                    // bloque y descolocaba la película respecto a la serie.
+                    center={!isMobilePortrait && !left}
                     // Con el tráiler en vertical solo se conserva la píldora de
                     // reproducir: es la acción útil en ese vistazo y el resto
                     // volvería a ocupar el fotograma.
-                    myList={trailerPeek ? undefined : <MyListButton itemId={movie.id} itemTitle={movie.title} />}
+                    myList={trailerPeek ? undefined : <MyListButton itemId={movie.id} itemTitle={movie.title} size='sm' />}
                     more={trailerPeek ? undefined : (
                         <MoreButton
                             id={movie.id} size={18} type='movie' itemTitle={movie.title}
