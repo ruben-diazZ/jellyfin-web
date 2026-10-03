@@ -87,8 +87,6 @@ export function ListPage({ kind, listId, navigate }: Props) {
             ?? items?.find((i) => i.backdrop || i.heroBackdrop)?.heroBackdrop
             ?? items?.[0]?.poster;
 
-        const hasItems = !!(items && items.length > 0);
-
         return (
             <div
                 onContextMenu={(e) => {

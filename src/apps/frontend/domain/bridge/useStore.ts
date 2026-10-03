@@ -92,7 +92,7 @@ export function useStoreListener(event: string, onChange: () => void): void {
     latest.current = onChange;
 
     useEffect(() => {
-        const handler = (e: Event) => latest.current();
+        const handler = () => latest.current();
         window.addEventListener(event, handler);
         return () => window.removeEventListener(event, handler);
     }, [event]);

@@ -4,13 +4,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TrailerSource } from '../../../domain/viewModels/HeroTrailerViewModel';
 import { attachHlsSource } from '../../../domain/player/hlsSource';
-import { Ic } from '../../theme/icons';
 
 type Props = {
     source: TrailerSource;
     isMuted: boolean;
     isPaused: boolean;
-    onToggleMute?: () => void;
     onError: (err?: unknown) => void;
     onPlaying?: () => void;
 };
@@ -19,7 +17,6 @@ export function HeroTrailerVideo({
     source,
     isMuted,
     isPaused,
-    onToggleMute,
     onError,
     onPlaying
 }: Props) {
@@ -121,7 +118,7 @@ export function HeroTrailerVideo({
             >
                 <track kind='captions' />
             </video>
-            
+
             <div style={{
                 position: 'absolute', inset: 0, pointerEvents: 'none',
                 background: 'linear-gradient(to bottom, transparent 38%, rgba(0,0,0,0.18) 58%, rgba(0,0,0,0.65) 80%, #000 98%)'

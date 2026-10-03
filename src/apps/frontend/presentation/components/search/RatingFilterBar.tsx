@@ -10,7 +10,7 @@ import {
 import { useVmSignals } from '../../../domain/bridge/useViewModel';
 import { AddFilterButton, CollapsibleOptionPill } from './SearchPills';
 
-export const RATING_OPERATORS: { id: RatingOperator; symbol: string }[] = [
+const RATING_OPERATORS: { id: RatingOperator; symbol: string }[] = [
     { id: '>=', symbol: '≥' },
     { id: '>', symbol: '>' },
     { id: '<=', symbol: '≤' },

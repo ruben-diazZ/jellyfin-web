@@ -20,7 +20,7 @@ export type JFRemoteImage = {
     Type?: string;
 };
 
-export type JFImageInfo = {
+type JFImageInfo = {
     ImageType: ImageType;
     ImageIndex?: number;
     ImageTag?: string;

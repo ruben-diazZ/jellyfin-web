@@ -22,7 +22,7 @@ import { WatchedButton } from '../components/controls/toggles/WatchedButton';
 import { DetailPageShell } from '../components/layout/DetailPageShell';
 import { DetailOverviewSection } from '../components/layout/DetailOverviewSection';
 import { RuntimeDisplay } from '../components/media/RuntimeDisplay';
-import { useResponsive, useShortViewport } from '../theme/responsive';
+import { useMobilePortrait, useResponsive, useShortViewport } from '../theme/responsive';
 import type { Navigate } from '../../app/router';
 import { episodeKey } from '../../domain/stores';
 import { ticksFromProgress } from '../../domain/player/format';
@@ -31,9 +31,7 @@ import { useLeaveWhen, useShowEntity } from '../hooks/useDetailEntity';
 type PageProps = { showId: string; seasonN: number; epN: number; navigate: Navigate };
 
 export function EpisodePage({ showId, seasonN, epN, navigate }: PageProps) {
-    const r = useResponsive();
-    const short = useShortViewport();
-    const isMobilePortrait = r.touch && !short;
+    const isMobilePortrait = useMobilePortrait();
 
     const { item: show, error } = useShowEntity(showId, navigate);
     const season = show ? findSeason(show, seasonN) : null;
@@ -67,7 +65,7 @@ function EpisodeHero({
     const { play, prewarm } = usePlayer();
     const r = useResponsive();
     const short = useShortViewport();
-    const isMobilePortrait = r.touch && !short;
+    const isMobilePortrait = useMobilePortrait();
     // El tick del Nav escribe en el store local; leerlo aquí mantiene el play
     // en sincronía al instante (sin esperar a que se recargue la serie).
     const [localWatched] = useWatched(episodeKey(show.id, season.n, ep.n));

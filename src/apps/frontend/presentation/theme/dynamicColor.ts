@@ -281,7 +281,7 @@ export function focusFromPixels(
 }
 
 /** Lo que se saca de una imagen en una sola pasada. */
-export type ImageAnalysis = {
+type ImageAnalysis = {
     /** Seed #rrggbb dominante, o null si la imagen no tiene color usable. */
     seed: string | null;
     /** Punto de interés horizontal en % del ancho, o null si no se pudo medir. */

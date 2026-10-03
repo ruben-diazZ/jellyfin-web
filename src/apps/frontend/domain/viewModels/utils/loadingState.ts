@@ -3,7 +3,7 @@
 
 import { signal, type Signal } from '@preact/signals-core';
 
-export type LoadingErrorState = {
+type LoadingErrorState = {
     loading: Signal<boolean>;
     error: Signal<string | null>;
 };

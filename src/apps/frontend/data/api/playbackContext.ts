@@ -21,7 +21,7 @@ export type ItemChapter = {
     hasImage?: boolean;
 };
 
-export type TrickplayResolutionInfo = {
+type TrickplayResolutionInfo = {
     width: number;
     height: number;
     tileWidth: number;

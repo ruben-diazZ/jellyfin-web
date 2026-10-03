@@ -1,7 +1,7 @@
-import { useEffect, useCallback } from 'react';
 import globalize from 'lib/globalize';
 
 import { formatDateLong, formatEpisodeCode, formatRemaining, formatSeasonsCount } from '../utils/format';
+import { showHeroTarget } from '../utils/showHero';
 import { buildShowBreadcrumbs } from '../utils/breadcrumbs';
 import { translateStatus } from '../../domain/status';
 import { isShowFullyWatched } from '../../domain/showWatched';
@@ -11,7 +11,7 @@ import { getHeroGenres, getItemGenres } from '../../domain/genres';
 import {
     HeroFrame, HeroGenres, HeroMeta, HeroTitle, useHeroLayout, type HeroTweaks
 } from '../components/layout/DetailHero';
-import { HeroActionsRow, HeroPlayButton } from '../components/layout/HeroActions';
+import { HeroActionsRow, HeroFloatingPlay, HeroPlayButton } from '../components/layout/HeroActions';
 import {
     DetailBody, DetailColumns, DetailRow, DetailStatus, DetailTable,
     GenreLinks, SectionLabel
@@ -30,21 +30,23 @@ import { DetailOverviewSection } from '../components/layout/DetailOverviewSectio
 import { Similar } from '../components/similar/Similar';
 import { LazySection } from '../components/layout/LazySection';
 import { RuntimeDisplay } from '../components/media/RuntimeDisplay';
-import { useLandscape, useResponsive, useShortViewport } from '../theme/responsive';
+import { useLandscape, useMobilePortrait, useResponsive, useShortViewport } from '../theme/responsive';
 import type { Navigate } from '../../app/router';
 import { ticksFromProgress } from '../../domain/player/format';
 import { useShowEntity } from '../hooks/useDetailEntity';
-import { useVmSignals } from '../../domain/bridge/useViewModel';
-import { heroTrailerVM } from '../../domain/viewModels/HeroTrailerViewModel';
-import { useHomeScrollTransition } from '../hooks/useHomeScrollTransition';
+import { useHeroTrailer } from '../hooks/useHeroTrailer';
 
 type PageProps = { showId: string; navigate: Navigate; hero?: HeroTweaks };
 
 export function ShowPage({ showId, navigate, hero }: PageProps) {
     const { item: show, error } = useShowEntity(showId, navigate);
+    const isMobilePortrait = useMobilePortrait();
     if (!show) return <DetailStatus error={error} />;
     return (
-        <DetailPageShell hero={<ShowHero show={show} navigate={navigate} hero={hero} />}>
+        <DetailPageShell
+            hero={<ShowHero show={show} navigate={navigate} hero={hero} />}
+            style={{ background: isMobilePortrait ? '#000' : undefined }}
+        >
             <ShowDetail show={show} navigate={navigate} />
         </DetailPageShell>
     );
@@ -52,11 +54,8 @@ export function ShowPage({ showId, navigate, hero }: PageProps) {
 
 function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; hero?: HeroTweaks }) {
     const cont = show.cont;
-    const target = cont ?
-        { seasonN: cont.seasonN, epN: cont.epN } :
-        { seasonN: show.seasons[0].n, epN: 1 };
+    const target = showHeroTarget(show);
     const label = formatEpisodeCode(target.seasonN, target.epN);
-    const seasonLabel = globalize.translate('ValueSeason', target.seasonN);
     useWatchedVersion(show.id);
     const complete = isShowFullyWatched(show);
     const progress = complete ? 0 : cont ? cont.progress : 0;
@@ -70,12 +69,16 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
     const r = useResponsive();
     const short = useShortViewport();
     const landscape = useLandscape();
+    // En vertical siempre el formato de móvil: el hero ocupa solo el 70% de la
+    // pantalla para que el contenido ya sea visible sin scroll, aunque el ancho
+    // lo clasifique como escritorio.
+    const isMobilePortrait = useMobilePortrait();
     const { play, prewarm } = usePlayer();
     // En vertical manda el póster: el backdrop es 16:9 y a `cover` en una
     // pantalla alargada solo se ve su franja central. Tumbado manda el
     // backdrop encajado (con su rotación de fondos).
     const portraitPhone = !landscape;
-    const heroImage = portraitPhone ? (show.poster || show.backdrop || '') : (show.backdrop || '');
+    const heroImage = isMobilePortrait ? (show.poster || show.backdrop || '') : (show.backdrop || '');
     const targetEp = show.seasons
         .find((s) => s.n === target.seasonN)
         ?.episodes.find((e) => e.n === target.epN);
@@ -109,30 +112,32 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
         });
     };
 
+    const playButton = (
+        <HeroPlayButton
+            onClick={startPlay}
+            onHover={() => targetEp?.jfId && prewarm(targetEp.jfId)}
+            complete={complete}
+            progress={inProgress ? progress : 0}
+            // Al hover: solo tiempo restante (se expande
+            // horizontalmente). Sin hover: episodio (T1 E01) o
+            // estado (Visto/Reproducir).
+            label={(hover) => (
+                inProgress && hover && remaining ? remaining :
+                    inProgress ? epLabel :
+                        complete ? globalize.translate(hover ? 'WatchAgain' : 'Watched') :
+                            `${globalize.translate('Play')} ${label}`
+            )}
+        />
+    );
+
     const showBadges = targetEp?.mediaBadges ?? show.mediaBadges;
 
-    useVmSignals(heroTrailerVM, (vm) => [vm.state, vm.trailerSource, vm.isMuted, vm.isPaused]);
-    const trailerState = heroTrailerVM.state.value;
-    const isTrailerActive = trailerState === 'playing' || trailerState === 'transitioning';
-    
-    useEffect(() => {
-        heroTrailerVM.onSlideChanged({ 
-            id: show.id, 
-            hasTrailer: show.hasTrailer, 
-            localTrailerCount: show.localTrailerCount 
-        });
-        return () => {
-            heroTrailerVM.reset();
-        };
-    }, [show.id, show.hasTrailer, show.localTrailerCount]);
-
-    const trans = useHomeScrollTransition();
-    useEffect(() => {
-        heroTrailerVM.onHeroOffscreen(trans.progress > 0);
-    }, [trans.progress]);
-
-    const onToggleMute = useCallback(() => heroTrailerVM.toggleMute(), []);
-    const onTrailerError = useCallback(() => heroTrailerVM.onError(), []);
+    const trailer = useHeroTrailer({
+        id: show.id,
+        hasTrailer: show.hasTrailer,
+        localTrailerCount: show.localTrailerCount
+    });
+    const isTrailerActive = trailer.isActive;
 
     // Menú contextual sobre el hero: el mismo que el MoreButton visible, pero
     // se invoca con clic derecho sin tocar el botón.
@@ -151,17 +156,26 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
     });
     return (
         <HeroFrame
-            pos={isTrailerActive ? 'Esquina' : undefined}
+            pos={isTrailerActive ? (isMobilePortrait ? 'Inferior' : 'Esquina') : undefined}
             hero={hero}
             backdrop={heroImage}
             backdrops={portraitPhone ? undefined : show.backdrops}
             onContextMenu={ctx.onContextMenu}
-            trailerSource={heroTrailerVM.trailerSource.value}
-            trailerState={heroTrailerVM.state.value}
-            isMuted={heroTrailerVM.isMuted.value}
-            isPaused={heroTrailerVM.isPaused.value}
-            onToggleMute={onToggleMute}
-            onError={onTrailerError}
+            trailerSource={trailer.source}
+            trailerState={trailer.state}
+            isMuted={trailer.isMuted}
+            isPaused={trailer.isPaused}
+            onError={trailer.onError}
+            // En portrait táctil: hero reducido al 70% de pantalla, imagen en
+            // el 65%, scrim agresivo para leer los botones. Mismo patrón que
+            // EpisodePage. En landscape/desktop manda el comportamiento normal.
+            // Si el trailer está activo en portrait, se encoge a 16:9 (56.25vw) para que suba el contenido.
+            // Los 12px de más dejan el botón de play (anclado abajo) un poco por debajo
+            // del vídeo; el backdrop se queda en 56.25vw, así que el vídeo no cambia.
+            height={isMobilePortrait ? (isTrailerActive ? 'calc(56.25vw + 12px)' : 'calc(var(--jfp-viewport-h, 100vh) * 70 / 100)') : undefined}
+            backdropHeight={isMobilePortrait ? (isTrailerActive ? '56.25vw' : 'calc(var(--jfp-viewport-h, 100vh) * 0.65)') : undefined}
+            scrim={isMobilePortrait ? 1 : undefined}
+            pad={isMobilePortrait ? '0 24px 0' : undefined}
             nav={
                 <Nav
                     navigate={navigate}
@@ -170,14 +184,17 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
                     actionData={{ type: 'show', id: show.id }}
                 />
             }
-            footer={<ScrollHint label={globalize.translate('Episodes')} />}
+            footer={isMobilePortrait ? null : <ScrollHint label={globalize.translate('Episodes')} />}
         >
             <div style={{
                 display: 'flex', flexDirection: 'column',
                 alignItems: isTrailerActive ? 'flex-start' : (inlineJustify === 'center' ? 'center' : 'flex-start'),
                 textAlign: isTrailerActive ? 'left' : (inlineJustify === 'center' ? 'center' : 'left'),
-                transition: 'all 550ms cubic-bezier(0.25, 1, 0.5, 1)',
-                willChange: 'align-items, text-align, transform'
+                opacity: (isMobilePortrait && isTrailerActive) ? 0 : 1,
+                transform: (isMobilePortrait && isTrailerActive) ? 'translateY(8px) scale(0.92)' : 'none',
+                pointerEvents: (isMobilePortrait && isTrailerActive) ? 'none' : 'auto',
+                transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1), transform 550ms cubic-bezier(0.25, 1, 0.5, 1)',
+                willChange: 'align-items, text-align, transform, opacity'
             }}>
                 {!minimal && (
                     <HeroGenres
@@ -186,6 +203,8 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
                         fontSize={10}
                         marginBottom={short ? 8 : 18}
                         justifyContent={isTrailerActive ? 'flex-start' : inlineJustify}
+                        // En portrait: géneros en una sola fila, nunca wrap.
+                        singleRow={isMobilePortrait}
                     />
                 )}
 
@@ -236,23 +255,14 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
                         />
                     }
                 >
-                    <HeroPlayButton
-                        onClick={startPlay}
-                        onHover={() => targetEp?.jfId && prewarm(targetEp.jfId)}
-                        complete={complete}
-                        progress={inProgress ? progress : 0}
-                        // Al hover: solo tiempo restante (se expande
-                        // horizontalmente). Sin hover: episodio (T1 E01) o
-                        // estado (Visto/Reproducir).
-                        label={(hover) => (
-                            inProgress && hover && remaining ? remaining :
-                                inProgress ? epLabel :
-                                    complete ? globalize.translate(hover ? 'WatchAgain' : 'Watched') :
-                                        `${globalize.translate('Play')} ${label}`
-                        )}
-                    />
+                    {playButton}
                 </HeroActionsRow>
             </div>
+
+            <HeroFloatingPlay visible={isMobilePortrait && isTrailerActive}>
+                {playButton}
+            </HeroFloatingPlay>
+
             {ctx.menu}
         </HeroFrame>
     );

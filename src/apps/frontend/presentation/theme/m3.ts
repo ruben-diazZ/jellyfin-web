@@ -29,7 +29,7 @@ export type M3SchemeName = 'light' | 'dark';
 export const M3_DEFAULT_SEED = '#00a4dc';
 
 /** El `SpecVersion` de la librería no se reexporta desde la raíz del paquete. */
-export type M3SpecVersion = '2021' | '2025';
+type M3SpecVersion = '2021' | '2025';
 
 /**
  * Versión del spec de color que se le pide a material-color-utilities.
@@ -162,7 +162,7 @@ export const M3_ELEVATION: readonly string[] = [
 
 // ── md-sys-motion (easing + duración del spec M3) ──────────────────────
 
-export const M3_EASING: Readonly<Record<string, string>> = {
+const M3_EASING: Readonly<Record<string, string>> = {
     'standard': 'cubic-bezier(0.2, 0, 0, 1)',
     'standard-accelerate': 'cubic-bezier(0.3, 0, 1, 1)',
     'standard-decelerate': 'cubic-bezier(0, 0, 0, 1)',
@@ -171,7 +171,7 @@ export const M3_EASING: Readonly<Record<string, string>> = {
     'emphasized-decelerate': 'cubic-bezier(0.05, 0.7, 0.1, 1)'
 };
 
-export const M3_DURATION: Readonly<Record<string, string>> = {
+const M3_DURATION: Readonly<Record<string, string>> = {
     'short2': '100ms',
     'short4': '200ms',
     'medium1': '250ms',

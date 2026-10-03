@@ -317,14 +317,6 @@ const lockBadgeOverlayStyle: React.CSSProperties = {
     justifyContent: 'center'
 };
 
-const outlineActionBtnStyle: React.CSSProperties = {
-    ...ghostBtnStyle,
-    color: '#ffffff',
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    padding: '10px 20px',
-    fontSize: 13
-};
-
 const passwordCardWrapperStyle: React.CSSProperties = {
     width: '100%',
     maxWidth: 340,

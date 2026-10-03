@@ -1,6 +1,6 @@
 import globalize from 'lib/globalize';
 
-export type RuntimeValue = string | number | undefined;
+type RuntimeValue = string | number | undefined;
 
 const HM_REGEX = /^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?/i;
 
@@ -68,7 +68,7 @@ export function formatEndTime(
     return globalize.translate('EndsAtValue', timeStr);
 }
 
-export type EndTimeInfo = {
+type EndTimeInfo = {
     prefix: string;
     time: string;
     full: string;
@@ -150,7 +150,7 @@ export function formatDateLong(date: string | undefined): string {
 
 /** Formatea el texto de cantidad de temporadas (ej. "1 temporada" o "3 temporadas") según el idioma. */
 export function formatSeasonsCount(count: number): string {
-    return count === 1
-        ? (globalize.translate('Season') ? `1 ${globalize.translate('Season').toLowerCase()}` : '1 temporada')
-        : (globalize.translate('HeaderSeasons') ? `${count} ${globalize.translate('HeaderSeasons').toLowerCase()}` : `${count} temporadas`);
+    return count === 1 ?
+        (globalize.translate('Season') ? `1 ${globalize.translate('Season').toLowerCase()}` : '1 temporada') :
+        (globalize.translate('HeaderSeasons') ? `${count} ${globalize.translate('HeaderSeasons').toLowerCase()}` : `${count} temporadas`);
 }

@@ -1,14 +1,19 @@
+type LazyCallback = (entry: IntersectionObserverEntry, observer: IntersectionObserver) => void;
+
+interface LazyLoaderOptions {
+    callback: LazyCallback;
+}
 
 export class LazyLoader {
-    options: any;
+    options: LazyLoaderOptions | null;
     observer: IntersectionObserver | null = null;
 
-    constructor(options: any) {
+    constructor(options: LazyLoaderOptions) {
         this.options = options;
     }
 
     createObserver() {
-        const callback = this.options.callback;
+        const callback = this.options!.callback;
 
         const newObserver = new IntersectionObserver(
             (entries, observer) => {
@@ -24,7 +29,7 @@ export class LazyLoader {
         this.observer = newObserver;
     }
 
-    addElements(elements: any) {
+    addElements(elements: HTMLCollectionOf<Element> | Element[]) {
         let observer = this.observer;
 
         if (!observer) {
@@ -32,7 +37,7 @@ export class LazyLoader {
             observer = this.observer;
         }
 
-        Array.from(elements).forEach((element: any) => {
+        Array.from(elements).forEach((element) => {
             observer!.observe(element);
         });
     }
@@ -52,7 +57,7 @@ export class LazyLoader {
     }
 }
 
-function unveilElements(elements: any, root: any, callback: any) {
+function unveilElements(elements: HTMLCollectionOf<Element> | Element[], callback: LazyCallback) {
     if (!elements.length) {
         return;
     }
@@ -62,8 +67,8 @@ function unveilElements(elements: any, root: any, callback: any) {
     lazyLoader.addElements(elements);
 }
 
-export function lazyChildren(elem: any, callback: any) {
-    unveilElements(elem.getElementsByClassName('lazy'), elem, callback);
+export function lazyChildren(elem: Element, callback: LazyCallback) {
+    unveilElements(elem.getElementsByClassName('lazy'), callback);
 }
 
 export default {

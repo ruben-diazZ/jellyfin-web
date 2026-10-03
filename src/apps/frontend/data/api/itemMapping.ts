@@ -62,7 +62,7 @@ export function backdropUrls(itemId: string | undefined, tags: string[] | undefi
 }
 
 /** Un sitio de donde puede salir una imagen: tipo, item que la tiene y su tag. */
-export type ImageSource = [ImageType, string | undefined, string | undefined];
+type ImageSource = [ImageType, string | undefined, string | undefined];
 
 /**
  * La primera imagen que exista, probando los candidatos en orden.
@@ -84,7 +84,7 @@ export function firstImageUrl(
     return undefined;
 }
 
-export function ratingOf(item: JFItem): Rating {
+function ratingOf(item: JFItem): Rating {
     return {
         imdb: item.CommunityRating ?? 0,
         age: item.OfficialRating ?? 'N/A'
@@ -92,7 +92,7 @@ export function ratingOf(item: JFItem): Rating {
 }
 
 /** Runtime ya formateado para la ficha; '—' cuando el servidor no lo sabe. */
-export function runtimeLabel(item: JFItem): string {
+function runtimeLabel(item: JFItem): string {
     const minutes = ticksToMinutes(item.RunTimeTicks);
     return minutes ? `${minutes} min` : '—';
 }
@@ -116,14 +116,14 @@ export function watchedFraction(item: JFItem): number {
  * etiquetas. Lo propio de cada uno (temporadas, director, progreso) lo pone
  * su mapper encima.
  */
-export type CommonItemFields = Pick<
+type CommonItemFields = Pick<
     Show & Movie,
     'id' | 'title' | 'originalTitle' | 'year' | 'runtime' | 'rating' | 'genres' | 'tags' | 'autoTags'
     | 'studio' | 'country' | 'premiere' | 'cast' | 'synopsis'
     | 'backdrop' | 'backdrops' | 'poster' | 'logo'
 >;
 
-export const AUDIO_CODEC_NAMES: Record<string, string> = {
+const AUDIO_CODEC_NAMES: Record<string, string> = {
     eac3: 'Dolby Digital+',
     ac3: 'Dolby Digital',
     truehd: 'TrueHD',
@@ -328,6 +328,44 @@ export function summarizeSubtitles(streams: JFMediaStream[] = []): string | unde
     const parts = [`${subs.length} ${globalize.translate('TracksLabel')}`];
     if (langs.size > 0) parts.push(`${langs.size} ${globalize.translate('LanguagesLabel')}`);
     return parts.join(' · ');
+}
+
+/** Directores del item, únicos y separados por coma ('' si no hay). */
+export function directorsOf(item: JFItem): string {
+    return [...new Set(
+        (item.People ?? [])
+            .filter((p) => p.Type === 'Director')
+            .map((p) => p.Name)
+            .filter(Boolean)
+    )].join(', ');
+}
+
+/**
+ * ¿Tiene trailer local? Acepta tanto el item crudo de Jellyfin
+ * (`LocalTrailerCount`) como un modelo ya mapeado (`localTrailerCount`).
+ */
+export function hasLocalTrailer(item: { LocalTrailerCount?: number | null; localTrailerCount?: number | null }): boolean {
+    const n = item.LocalTrailerCount ?? item.localTrailerCount;
+    return n != null && n > 0;
+}
+
+/** Resumen de medios del primer `MediaSource`: lo que pinta la ficha. */
+export function mapMediaSummary(item: JFItem): {
+    mediaBadges: string[];
+    video: string | undefined;
+    audio: string | undefined;
+    subtitles: string | undefined;
+    container: string | undefined;
+} {
+    const source = item.MediaSources?.[0];
+    const streams = source?.MediaStreams ?? [];
+    return {
+        mediaBadges: extractMediaBadges(streams),
+        video: summarizeVideo(streams),
+        audio: summarizeAudio(streams),
+        subtitles: summarizeSubtitles(streams),
+        container: source?.Container ?? item.Container
+    };
 }
 
 export function mapCommonFields(item: JFItem): CommonItemFields {

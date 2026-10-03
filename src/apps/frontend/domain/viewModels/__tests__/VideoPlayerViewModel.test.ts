@@ -292,6 +292,20 @@ describe('VideoPlayerViewModel', () => {
         expect(video.pause).toHaveBeenCalled();
     });
 
+    test('reabre el motor tras close() al reproducir el item siguiente (misma instancia)', async () => {
+        await vm.open('item1');
+
+        // En /video, cambiar de item reejecuta el efecto sin remount: mismo VM,
+        // attach() + open() otra vez. Si el `closed` del motor no se resetea,
+        // el segundo open sale por el guard y no reproduce nada.
+        vm.close();
+        vm.attach(video as unknown as HTMLVideoElement, container);
+        await vm.open('item2');
+
+        expect(api.playback.reportPlaybackStart).toHaveBeenLastCalledWith('item2', 'DirectPlay');
+        expect(video.src).toBe('http://server/Videos/x/stream');
+    });
+
     test('un error de PlaybackInfo queda expuesto en el signal', async () => {
         api = mockApi();
         (api.playback.getPlaybackDecision as ReturnType<typeof vi.fn>)

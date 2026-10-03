@@ -33,7 +33,7 @@ export type JFMediaStream = {
     Path?: string;
 };
 
-export type JFMediaSource = {
+type JFMediaSource = {
     Container?: string;
     Size?: number;
     MediaStreams?: JFMediaStream[];

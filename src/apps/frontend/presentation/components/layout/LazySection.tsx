@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { observeElement } from '../../../shared/useIntersectionObserver';
 
 // Se monta un observer genérico para las secciones (Similar, CastList)

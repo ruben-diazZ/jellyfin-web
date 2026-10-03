@@ -239,22 +239,22 @@ const personService = {
     getPersonMetadata
 };
 
-export type SessionService = typeof sessionService;
-export type AuthService = typeof authService;
-export type CatalogService = typeof catalogService;
-export type DiscoverService = typeof discoverService;
-export type ImageService = typeof imageService;
-export type ItemService = typeof itemService;
-export type PlaybackService = typeof playbackService;
-export type TrailersService = typeof trailersService;
-export type MetadataService = typeof metadataService;
-export type RemoteImageService = typeof remoteImageService;
-export type SubtitleService = typeof subtitleService;
-export type AdminService = typeof adminService;
-export type TaskService = typeof taskService;
-export type AvatarService = typeof avatarService;
-export type UserService = typeof userService;
-export type PersonService = typeof personService;
+type SessionService = typeof sessionService;
+type AuthService = typeof authService;
+type CatalogService = typeof catalogService;
+type DiscoverService = typeof discoverService;
+type ImageService = typeof imageService;
+type ItemService = typeof itemService;
+type PlaybackService = typeof playbackService;
+type TrailersService = typeof trailersService;
+type MetadataService = typeof metadataService;
+type RemoteImageService = typeof remoteImageService;
+type SubtitleService = typeof subtitleService;
+type AdminService = typeof adminService;
+type TaskService = typeof taskService;
+type AvatarService = typeof avatarService;
+type UserService = typeof userService;
+type PersonService = typeof personService;
 
 export class ApiService {
     // eslint-disable-next-line max-params -- DI por constructor con defaults

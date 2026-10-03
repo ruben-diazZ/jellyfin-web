@@ -14,7 +14,7 @@ export function noSessionError(): Error {
     return new Error(globalize.translate('MessageNoSession'));
 }
 
-export function authHeader(accessToken?: string): string {
+function authHeader(accessToken?: string): string {
     const api = ServerConnections.getApi();
     const parts = [
         `MediaBrowser Client="${api?.clientInfo?.name ?? 'jellyfin-web'}"`,

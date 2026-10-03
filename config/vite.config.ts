@@ -212,12 +212,12 @@ function emitServiceWorker(): Plugin {
         apply: 'build',
         generateBundle(_options, bundle) {
             let source = fs.readFileSync(path.join(SRC_DIR, 'serviceworker.js'), 'utf-8');
-            
+
             const shellAssets = ['/'];
             for (const file of Object.values(bundle)) {
-                if (file.type === 'chunk' && (file.isEntry || file.name.startsWith('vendor-'))) {
-                    shellAssets.push(`/${file.fileName}`);
-                } else if (file.type === 'asset' && file.fileName.endsWith('.css')) {
+                const isShellChunk = file.type === 'chunk' && (file.isEntry || file.name.startsWith('vendor-'));
+                const isShellCss = file.type === 'asset' && file.fileName.endsWith('.css');
+                if (isShellChunk || isShellCss) {
                     shellAssets.push(`/${file.fileName}`);
                 }
             }

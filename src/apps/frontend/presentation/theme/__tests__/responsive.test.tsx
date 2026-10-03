@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MobileThemeProvider } from '../MobileThemeProvider';
-import { useResponsive, useTallTablet, type Responsive } from '../responsive';
+import { useMobilePortrait, useResponsive, useTallTablet, type Responsive } from '../responsive';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,6 +23,13 @@ let tall: boolean | null = null;
 
 function TallProbe() {
     tall = useTallTablet();
+    return null;
+}
+
+let portrait: boolean | null = null;
+
+function PortraitProbe() {
+    portrait = useMobilePortrait();
     return null;
 }
 
@@ -119,5 +126,54 @@ describe('useTallTablet', () => {
             root?.render(<MobileThemeProvider><TallProbe /></MobileThemeProvider>);
         });
         expect(tall).toBe(true);
+    });
+});
+
+describe('useMobilePortrait', () => {
+    /** matchMedia de mentira: casa la query de orientación y nada más. */
+    function stubLandscape(matches: boolean) {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query.includes('orientation') ? matches : false,
+            media: query,
+            onchange: null,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+            addListener: () => undefined,
+            removeListener: () => undefined,
+            dispatchEvent: () => false
+        }));
+    }
+
+    function renderProbe() {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        root = createRoot(host);
+        act(() => {
+            root?.render(<MobileThemeProvider><PortraitProbe /></MobileThemeProvider>);
+        });
+    }
+
+    beforeEach(() => {
+        portrait = null;
+    });
+
+    afterEach(() => {
+        act(() => { root?.unmount(); });
+        host?.remove();
+        root = null;
+        host = null;
+        vi.unstubAllGlobals();
+    });
+
+    it('true en vertical, aunque el ancho sea de escritorio (iPad grande)', () => {
+        stubLandscape(false);
+        renderProbe();
+        expect(portrait).toBe(true);
+    });
+
+    it('false en apaisado', () => {
+        stubLandscape(true);
+        renderProbe();
+        expect(portrait).toBe(false);
     });
 });

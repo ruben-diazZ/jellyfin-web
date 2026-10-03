@@ -10,7 +10,7 @@ import { TextButton } from '../controls/buttons/TextButton';
 import { useItemContextMenu } from '../controls/useItemContextMenu';
 import { HeroTrailerVideo } from './HeroTrailerVideo';
 import { HeroGenres } from '../layout/DetailHero';
-import { useLandscape, useHeroBackdrop } from '../../theme/responsive';
+import { useHeroBackdrop } from '../../theme/responsive';
 import { cleanGenres } from '../../../domain/genres';
 import type { HeroTrailerState, TrailerSource } from '../../../domain/viewModels/HeroTrailerViewModel';
 import type { Navigate } from '../../../app/router';
@@ -30,7 +30,6 @@ export const HeroSlide = React.memo(function HeroSlideBase({
     trailerState = 'idle',
     isMuted = true,
     isPaused = false,
-    onToggleMute,
     onError
 }: {
     slide: CarouselSlide;
@@ -45,7 +44,6 @@ export const HeroSlide = React.memo(function HeroSlideBase({
     trailerState?: HeroTrailerState;
     isMuted?: boolean;
     isPaused?: boolean;
-    onToggleMute?: () => void;
     onError?: (err?: unknown) => void;
 }) {
     const isContinue = slide.type === 'continue';
@@ -81,7 +79,6 @@ export const HeroSlide = React.memo(function HeroSlideBase({
         navigate({ page: 'episode', showId: slide.id, seasonN: slide.season, epN: slide.episode });
     };
 
-    const landscape = useLandscape();
     const useBackdrop = useHeroBackdrop();
     const image = useBackdrop ? (slide.backdrop || slide.poster) : (slide.poster || slide.backdrop);
 
@@ -102,7 +99,6 @@ export const HeroSlide = React.memo(function HeroSlideBase({
                     source={trailerSource}
                     isMuted={isMuted}
                     isPaused={isPaused}
-                    onToggleMute={onToggleMute}
                     onError={onError ?? (() => {})}
                 />
             )}

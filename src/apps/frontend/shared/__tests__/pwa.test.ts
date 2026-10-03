@@ -86,13 +86,16 @@ describe('pwa', () => {
             expect(hasInstallPrompt()).toBe(false);
         });
 
-        it('desktop: no intercepta el prompt (Chrome conserva su UI nativa)', () => {
+        it('desktop: no intercepta el prompt, pero lo guarda por si se encoge', () => {
             document.documentElement.classList.add('layout-desktop');
             initPwa();
             const ev = fireBeforeInstallPrompt();
 
+            // Chrome conserva su UI nativa: no se hace preventDefault…
             expect(ev.defaultPrevented).toBe(false);
-            expect(hasInstallPrompt()).toBe(false);
+            // …pero el evento se retiene por si la ventana pasa a tamaño
+            // móvil, que es cuando sí mostramos nuestro banner.
+            expect(hasInstallPrompt()).toBe(true);
         });
 
         it('si el usuario rechaza, el prompt sigue disponible para más tarde', async () => {

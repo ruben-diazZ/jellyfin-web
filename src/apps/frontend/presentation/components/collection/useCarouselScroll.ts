@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-export type CarouselScrollState = {
+type CarouselScrollState = {
     scrollContainerRef: React.RefObject<HTMLDivElement>;
     canScrollLeft: boolean;
     canScrollRight: boolean;

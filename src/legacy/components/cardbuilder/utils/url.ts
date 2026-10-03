@@ -15,7 +15,6 @@ interface CardImageUrlParams {
     shape?: CardShape;
 }
 
-// eslint-disable-next-line sonarjs/cognitive-complexity
 export function getCardImageUrl({
     api,
     item,

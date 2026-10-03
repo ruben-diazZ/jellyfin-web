@@ -150,17 +150,6 @@ export function RemoteAlternativesTrack({
     );
 }
 
-/** Componente de compatibilidad para rejillas de alternativas. */
-export function RemoteAlternativesGrid({
-    alt, thumbAspect, fit = 'cover'
-}: {
-    alt: RemoteAlternatives;
-    thumbAspect: string;
-    fit?: 'cover' | 'contain';
-}) {
-    return <RemoteAlternativesTrack alt={alt} thumbAspect={thumbAspect} fit={fit} />;
-}
-
 function RemoteThumb({
     image, aspect, fit, cardWidth, busy, onPick
 }: {

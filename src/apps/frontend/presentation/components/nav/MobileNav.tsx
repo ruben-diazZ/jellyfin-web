@@ -146,7 +146,7 @@ export function MobileNav() {
     const searching = useSignalValue(searchVM.overlayOpen);
 
     const visible = layout !== null && !!session?.accessToken;
-    const isRail = false; // layout === 'tablet' && !landscape && tallTablet;
+    const isRail = layout === 'tablet' && !landscape && tallTablet;
 
     useLayoutEffect(() => {
         const root = document.documentElement;
@@ -217,6 +217,9 @@ export function MobileNav() {
                         // La búsqueda no es una página: se anuncia como una capa
                         // que se abre, no como el sitio donde uno está.
                         aria-current={isActive && tab.route ? 'page' : undefined}
+                        // La búsqueda es una capa, no una página: se anuncia
+                        // como expandible y no como «el sitio donde estás».
+                        aria-expanded={tab.id === 'search' ? searching : undefined}
                         // El nombre accesible no depende de que se vea la
                         // etiqueta: en reposo el segmento es solo el icono.
                         aria-label={label}

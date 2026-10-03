@@ -10,14 +10,14 @@ export const FANART_API_KEY =
 
 const FANART_BASE = 'https://webservice.fanart.tv/v3';
 
-export type FanartLogoItem = {
+type FanartLogoItem = {
     id: string;
     url: string;
     lang: string;
     likes: string;
 };
 
-export type FanartMovieResponse = {
+type FanartMovieResponse = {
     name?: string;
     // eslint-disable-next-line @typescript-eslint/naming-convention
     tmdb_id?: string;
@@ -27,7 +27,7 @@ export type FanartMovieResponse = {
     movielogo?: FanartLogoItem[];
 };
 
-export type FanartTvResponse = {
+type FanartTvResponse = {
     name?: string;
     // eslint-disable-next-line @typescript-eslint/naming-convention
     thetvdb_id?: string;

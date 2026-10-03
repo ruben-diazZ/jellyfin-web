@@ -22,7 +22,7 @@ type Props = {
 /**
  * Diálogo para crear una lista de reproducción, colección o subcolección.
  */
-export function CreateListDialog({
+function CreateListDialog({
     kind = 'collection',
     parentId,
     parentTitle,

@@ -5,20 +5,22 @@
 
 import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
-import type { CarouselSlide } from '../../data/models';
 import type { TrailerSource } from '../../data/api/trailers';
 export type { TrailerSource };
 import { logger } from '../../shared/logger';
 
 export type HeroTrailerState = 'idle' | 'transitioning' | 'playing';
 
-export const DEFAULT_TRAILER_DELAY_MS = 7000;
-export const DEFAULT_TRANSITION_DURATION_MS = 550;
+const DEFAULT_TRAILER_DELAY_MS = 7000;
+const DEFAULT_TRANSITION_DURATION_MS = 550;
 
 export class HeroTrailerViewModel {
     readonly state = signal<HeroTrailerState>('idle');
     readonly trailerSource = signal<TrailerSource | null>(null);
-    readonly isMuted = signal<boolean>(false);
+    // Los trailers arrancan silenciados: el navegador bloquea el autoplay con
+    // sonido y, aunque no lo hiciera, no se debe sonar sin que el usuario lo
+    // pida. Solo se desilencia si su cuenta lo tiene pedido.
+    readonly isMuted = signal<boolean>(true);
     readonly isPaused = signal<boolean>(false);
     readonly hasTrailer = signal<boolean>(false);
     readonly activeSlideId = signal<string | null>(null);
@@ -30,6 +32,7 @@ export class HeroTrailerViewModel {
     private transitionTimer: ReturnType<typeof setTimeout> | null = null;
     private currentResolutionId: string | null = null;
     private timerFired = false;
+    private disposed = false;
 
     private playTrailerAudio = true;
 
@@ -39,13 +42,24 @@ export class HeroTrailerViewModel {
     ) {
         this.delayMs = options.delayMs ?? DEFAULT_TRAILER_DELAY_MS;
         this.transitionDurationMs = options.transitionDurationMs ?? DEFAULT_TRANSITION_DURATION_MS;
-        
-        // Cargar configuración de audio de los trailers
-        void this.api.users.getCurrentUser().then(user => {
+
+        // Cargar configuración de audio de los trailers. En un método aparte y
+        // con try/catch: `api.users` puede faltar (arranque parcial, dobles de
+        // test) y el constructor no debe reventar por una preferencia opcional.
+        // eslint-disable-next-line sonarjs/no-async-constructor -- fire-and-forget a propósito
+        void this.loadAudioPreference();
+    }
+
+    private async loadAudioPreference(): Promise<void> {
+        try {
+            const user = await this.api.users.getCurrentUser();
+            if (this.disposed) return;
             this.playTrailerAudio = user.config.PlayTrailerAudio !== false;
             // actualizamos isMuted por defecto
             this.isMuted.value = !this.playTrailerAudio;
-        }).catch(() => {});
+        } catch (e) {
+            logger.debug('[HeroTrailerVM] sin preferencia de audio de trailers', e);
+        }
     }
 
     /**
@@ -57,7 +71,7 @@ export class HeroTrailerViewModel {
         this.clearTimers();
         this.state.value = 'idle';
         this.timerFired = false;
-        
+
         // Restaurar estado de silencio por defecto al cambiar de slide
         this.isMuted.value = !this.playTrailerAudio;
 
@@ -184,6 +198,7 @@ export class HeroTrailerViewModel {
 
     /** Limpia recursos y suscripciones. */
     dispose(): void {
+        this.disposed = true;
         this.clearTimers();
         this.currentResolutionId = null;
         this.state.value = 'idle';

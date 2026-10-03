@@ -27,7 +27,7 @@ export function episodeKey(showId: string, seasonN: number, epN: number): string
     return `${showId}-s${seasonN}-e${epN}`;
 }
 
-export type ParsedItemKey =
+type ParsedItemKey =
     | { kind: 'movie'; movieId: string }
     | { kind: 'episode'; showId: string; seasonN: number; epN: number }
     | { kind: 'season'; showId: string; seasonN: number }

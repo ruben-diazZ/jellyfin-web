@@ -121,7 +121,8 @@ describe('orden aleatorio', () => {
     test('mantiene todos los elementos', () => {
         const vm = many();
         vm.setSort('random');
-        expect(titles(vm).sort()).toEqual(vm.movies.value.map((m) => m.title).sort());
+        const byTitle = (a: string, b: string) => a.localeCompare(b);
+        expect(titles(vm).sort(byTitle)).toEqual(vm.movies.value.map((m) => m.title).sort(byTitle));
     });
 });
 

@@ -59,16 +59,20 @@ describe('swipeBack', () => {
         expect(back).not.toHaveBeenCalled();
     });
 
-    it('mobile: swipe desde el borde derecho navega atrás', () => {
+    it('RTL: swipe desde el borde derecho navega atrás', () => {
         document.documentElement.classList.add('layout-mobile');
-        // Simulate window width for this test if needed. jsdom innerWidth is 1024 by default.
-        swipe(1020, 800); // 1024 - 1020 = 4px from edge. dx = -220, valid.
+        // El borde derecho es el «atrás» cuando la interfaz va en RTL.
+        document.documentElement.dir = 'rtl';
+        swipe(1020, 800); // 1024 - 1020 = 4px del borde. dx = -220, válido.
+        document.documentElement.dir = '';
         expect(back).toHaveBeenCalledTimes(1);
     });
 
-    it('un swipe que no arranca en el borde derecho no navega', () => {
+    it('RTL: un swipe que no arranca en el borde derecho no navega', () => {
         document.documentElement.classList.add('layout-mobile');
-        swipe(900, 700); // 1024 - 900 = 124px from edge (not an edge).
+        document.documentElement.dir = 'rtl';
+        swipe(900, 700); // 1024 - 900 = 124px del borde (no es borde).
+        document.documentElement.dir = '';
         expect(back).not.toHaveBeenCalled();
     });
 });

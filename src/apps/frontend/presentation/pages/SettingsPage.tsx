@@ -7,7 +7,6 @@ import {
     getCurrentUser, setSessionUser, updateUserConfig,
     type CurrentUser, type UserConfig
 } from '../../domain/api';
-import { sessionVM } from '../../domain/viewModels/SessionViewModel';
 import { logger } from '../../shared/logger';
 import { useSession } from '../../domain/bridge/useSession';
 import { Nav } from '../components/layout/Nav';

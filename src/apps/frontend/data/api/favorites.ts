@@ -73,7 +73,7 @@ export async function getFavoriteKeys(): Promise<string[]> {
  * Más ligero que getFavoriteKeys(): no trae temporadas ni episodios.
  */
 export function getFavoriteItems(limit = 12): Promise<CatalogItem[]> {
-    return cachedList('favorite-items', () => fetchFavoriteItems(limit), emitListsRefreshed);
+    return cachedList(`favorite-items:${limit}`, () => fetchFavoriteItems(limit), emitListsRefreshed);
 }
 
 async function fetchFavoriteItems(limit: number): Promise<CatalogItem[]> {

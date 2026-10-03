@@ -93,7 +93,7 @@ function calculateMatchScore(entry: IndexedItem, q: string, qWords: string[]): n
     return 0;
 }
 
-export type LocalSearchState = {
+type LocalSearchState = {
     shows: Signal<Show[]>;
     movies: Signal<Movie[]>;
     collections: Signal<ListEntry[]>;

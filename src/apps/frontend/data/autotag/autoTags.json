@@ -1,9 +1,9 @@
 {
   "_comment": "Generado por `bun run autotag`. Mapa itemId -> etiquetas del vocabulario. Las claves que empiezan por _ se ignoran al leer.",
-  "_generatedAt": "2026-09-25T11:01:26.328Z",
-  "pendingTags": {
-    "Romance": 1
-  },
+  "_generatedAt": "2026-10-12T11:53:22.743Z",
+  "promotedTags": [
+    "Romance"
+  ],
   "items": {
     "2581c8f29f2043730ea7921e9103ff09": [
       "Batman",
@@ -128,6 +128,12 @@
     ],
     "c8249b859c801f051267ff8f7df2303e": [
       "Space opera"
+    ],
+    "b0b99088bd137e76720ceba05e359be8": [
+      "Romance"
+    ],
+    "f86cc6a932f1ce69958b7935a704de08": [
+      "Romance"
     ]
   }
 }

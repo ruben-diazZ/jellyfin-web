@@ -6,7 +6,7 @@ import React, { useEffect, useRef } from 'react';
 import type { QueueEntry } from '../../../domain/viewModels/QueueViewModel';
 import { videoPlayerVM } from '../../../domain/viewModels/VideoPlayerViewModel';
 
-export interface UseKeyboardShortcutsOptions {
+interface UseKeyboardShortcutsOptions {
     queueItems: QueueEntry[];
     shortcutsOpen: boolean;
     onPlayQueued: (entry: QueueEntry) => void;

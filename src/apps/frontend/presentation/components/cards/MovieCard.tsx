@@ -29,8 +29,6 @@ type Props = {
     fluid?: boolean;
 };
 
-
-
 // Póster vertical de película. En fila (home, similares) fija ancho y el pie
 // dice la duración; en rejilla (biblioteca, género, favoritos) llena la
 // columna y el pie dice el tipo, para que case con el «Serie» de PosterCard

@@ -5,10 +5,8 @@ import ReactDOM from 'react-dom';
 import { videoPlayerVM } from '../../../domain/viewModels/VideoPlayerViewModel';
 import { T } from '../../theme/tokens';
 import { ToastProvider } from '../toast/ToastProvider';
-import { Muted, PillButton, TextField } from '../controls/fields';
 import { TabBar } from '../controls/TabBar';
-import { Field } from '../admin/editor/primitives';
-import { POPULAR_LANGS, useSubtitleSearch } from '../admin/editor/useSubtitleSearch';
+import { useSubtitleSearch } from '../admin/editor/useSubtitleSearch';
 import { SubtitleSearchAndUpload } from '../admin/editor/SubtitleSearchAndUpload';
 
 type Props = {

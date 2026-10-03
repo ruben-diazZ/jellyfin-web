@@ -3,7 +3,7 @@ import { landscapeDefault } from '../../theme/gradients';
 import { CardOverlay } from './CardOverlay';
 import { CardProgress } from './CardProgress';
 
-export type LandscapeCardShellProps = {
+type LandscapeCardShellProps = {
     cover?: string;
     coverFilter?: string;
     coverTransform?: string;

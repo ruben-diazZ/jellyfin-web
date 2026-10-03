@@ -101,7 +101,6 @@ export function IdentifyTab({ itemId, kind, onClose }: Props) {
         return () => {
             alive = false;
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [itemId]);
 
     // Búsqueda interactiva "as you type"

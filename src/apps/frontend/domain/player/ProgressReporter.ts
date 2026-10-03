@@ -44,7 +44,7 @@ export class ProgressReporter {
     reportProgress = async () => {
         const v = this.video;
         if (!v || !this.itemId || this.closed) return;
-        
+
         await this.api.playback.reportPlaybackProgress(
             this.itemId,
             Math.floor(v.currentTime * TICKS_PER_SECOND),

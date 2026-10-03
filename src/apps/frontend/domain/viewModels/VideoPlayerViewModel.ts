@@ -4,23 +4,11 @@
 // de progreso para que "continuar viendo" funcione.
 // Regla MVVM: esta clase no importa React ni nada de presentation/.
 
-import globalize from 'lib/globalize';
-
 import { signal } from '@preact/signals-core';
-import type Hls from 'hls.js';
 import { apiService, type ApiService } from '../../data/api/ApiService';
-import type {
-    MediaStreamInfo, PlaybackDecision, PlaybackOptions
-} from '../../data/api/playback';
-import type {
-    ItemChapter, PlaybackContext, TrickplayData, TrickplayThumbnail
-} from '../../data/api/playbackContext';
-import { segmentsFromChapters } from '../../data/api/chapterSegments';
-import type { MediaSegment } from '../../data/api/segments';
-import type { TitleLanguagePref } from '../../data/preferences/languagePrefs';
+import type { ItemChapter } from '../../data/api/playbackContext';
 import { getSkipLengths, getShowRemainingTime } from '../../data/api/playbackPrefs';
-import { TICKS_PER_SECOND, type AspectRatio } from '../player/format';
-import { attachHlsSource, playsHlsNatively } from '../player/hlsSource';
+import { TICKS_PER_SECOND } from '../player/format';
 import { MediaSessionBinding } from '../player/mediaSession';
 import { AutoNextTracker } from '../player/autoNext';
 import { CastBinding } from '../player/castBinding';
@@ -38,8 +26,6 @@ import { AudioTrackManager } from '../player/AudioTrackManager';
 import { PlaybackEngine } from '../player/PlaybackEngine';
 
 const VOLUME_KEY = 'jfp-volume';
-/** Margen antes de reintentar una fuente que ha fallado al arrancar. */
-const RETRY_SOURCE_MS = 1200;
 
 /**
  * Marca de propiedad del <video>: el elemento lo comparten todas las
@@ -220,7 +206,7 @@ export class VideoPlayerViewModel {
         this.progress = new ProgressReporter(api);
         this.trickplayMgr = new TrickplayManager(api);
         this.audioTracksMgr = new AudioTrackManager(this.prefs, (opts) => this.engine.reload(opts));
-        
+
         this.engine = new PlaybackEngine(api, {
             video: null,
             loading: this.loading,
@@ -532,13 +518,13 @@ export class VideoPlayerViewModel {
                 this.engine.itemId, position, this.engine.decision?.playSessionId
             );
         }
-        
+
         this.engine.close();
         this.mediaSession.stop();
         this.sleepTimer.dispose();
         this.detachFns.forEach((fn) => { fn(); });
         this.detachFns = [];
-        
+
         if (this.video && videoOwner(this.video) === this.instanceId) {
             if (document.pictureInPictureElement === this.video) {
                 void document.exitPictureInPicture().catch((e) => { logger.debug('Error exiting PiP on dispose', e); });
@@ -552,7 +538,7 @@ export class VideoPlayerViewModel {
         this.engineVideo = null;
         this.engine['state'].video = null;
         this.container = null;
-        
+
         this.currentTime.value = 0;
         this.duration.value = 0;
         this.playing.value = false;
@@ -572,9 +558,6 @@ export class VideoPlayerViewModel {
         this.ended.value = false;
         this.prefs.reset('');
     }
-
-
-
 }
 
 export const videoPlayerVM = new VideoPlayerViewModel(apiService);

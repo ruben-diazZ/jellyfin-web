@@ -1,7 +1,7 @@
 // Lógica pura de los gestos táctiles del reproductor (solo mobile/tablet).
 // Se aísla del componente para poder testearla sin simular eventos touch.
 
-export type Zone = 'left' | 'center' | 'right';
+type Zone = 'left' | 'center' | 'right';
 export type SwipeAxis = 'horizontal' | 'vertical' | 'none';
 
 import {

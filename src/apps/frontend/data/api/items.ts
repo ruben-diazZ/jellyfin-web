@@ -73,6 +73,9 @@ export async function refreshItemMetadata(itemId: string, options: RefreshOption
         regenerateTrickplay: String(full && !!options.replaceTrickplay)
     });
     await apiSend(`/Items/${itemId}/Refresh?${query.toString()}`, 'POST');
+    // La ficha de una serie vive cacheada con sus metadatos: refrescarlos sin
+    // tirar esa caché dejaría el detalle sirviendo lo viejo.
+    clearShowCache();
     emitItemMutated(itemId);
 }
 

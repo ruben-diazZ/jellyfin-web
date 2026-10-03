@@ -11,9 +11,8 @@ import {
 } from '../../../../domain/api';
 import { T } from '../../../theme/tokens';
 import { useToast } from '../../toast/ToastProvider';
-import { Muted, PillButton, TextField } from '../../controls/fields';
-import { ConfirmDeleteButton, Field } from './primitives';
-import { POPULAR_LANGS, useSubtitleSearch } from './useSubtitleSearch';
+import { ConfirmDeleteButton } from './primitives';
+import { useSubtitleSearch } from './useSubtitleSearch';
 import { SubtitleSearchAndUpload } from './SubtitleSearchAndUpload';
 
 export function SubtitlesTab({ itemId }: { itemId: string }) {

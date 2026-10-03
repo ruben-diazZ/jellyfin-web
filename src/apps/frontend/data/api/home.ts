@@ -5,7 +5,7 @@
 import type { CarouselSlide, CatalogItem, Show } from '../models';
 import { loadSession } from '../session/session';
 import { apiFetch, noSessionError } from './http';
-import { backdropUrls, firstImageUrl, logoUrl, mapCatalogItem, posterUrl } from './itemMapping';
+import { backdropUrls, firstImageUrl, hasLocalTrailer, logoUrl, mapCatalogItem, posterUrl } from './itemMapping';
 import { cachedList } from './listCache';
 import { emitListsRefreshed } from './mutations';
 import { settlePlaybackReports } from './playback';
@@ -93,7 +93,7 @@ async function fetchResume(limit: number): Promise<CarouselSlide[]> {
                 genres: it.Genres ?? [],
                 communityRating: it.CommunityRating,
                 officialRating: it.OfficialRating,
-                hasTrailer: it.LocalTrailerCount != null && it.LocalTrailerCount > 0,
+                hasTrailer: hasLocalTrailer(it),
                 localTrailerCount: it.LocalTrailerCount
             });
         } else {
@@ -119,7 +119,7 @@ async function fetchResume(limit: number): Promise<CarouselSlide[]> {
                 genres: it.Genres ?? [],
                 communityRating: it.CommunityRating,
                 officialRating: it.OfficialRating,
-                hasTrailer: it.LocalTrailerCount != null && it.LocalTrailerCount > 0,
+                hasTrailer: hasLocalTrailer(it),
                 localTrailerCount: it.LocalTrailerCount
             });
         }
@@ -138,22 +138,8 @@ export function getLatest(kind?: 'show' | 'movie', limit = 12): Promise<CatalogI
 }
 
 async function fetchLatest(kind?: 'show' | 'movie', limit = 12): Promise<CatalogItem[]> {
-    const session = loadSession();
-    if (!session?.userId) throw noSessionError();
-    const uid = session.userId;
-
-    if (kind === 'show') {
-        const items = await apiFetch<JFItem[]>(
-            `/Users/${uid}/Items/Latest?IncludeItemTypes=Series&Limit=${limit}&Fields=${FIELDS_LIST}`
-        ).catch(() => [] as JFItem[]);
-        return items.map((it) => mapCatalogItem(it, 'show'));
-    }
-
-    if (kind === 'movie') {
-        const items = await apiFetch<JFItem[]>(
-            `/Users/${uid}/Items/Latest?IncludeItemTypes=Movie&Limit=${limit}&Fields=${FIELDS_LIST}`
-        ).catch(() => [] as JFItem[]);
-        return items.map((it) => mapCatalogItem(it, 'movie'));
+    if (kind === 'show' || kind === 'movie') {
+        return fetchLatestOf(kind, limit);
     }
 
     // Sin kind: intercala series y películas recientes
@@ -168,6 +154,17 @@ async function fetchLatest(kind?: 'show' | 'movie', limit = 12): Promise<Catalog
         if (latestMovies[i]) merged.push(latestMovies[i]);
     }
     return merged.slice(0, limit);
+}
+
+/** Últimos añadidos de un tipo. El cuerpo era idéntico para serie y película. */
+async function fetchLatestOf(kind: 'show' | 'movie', limit: number): Promise<CatalogItem[]> {
+    const session = loadSession();
+    if (!session?.userId) throw noSessionError();
+    const includeItemTypes = kind === 'show' ? 'Series' : 'Movie';
+    const items = await apiFetch<JFItem[]>(
+        `/Users/${session.userId}/Items/Latest?IncludeItemTypes=${includeItemTypes}&Limit=${limit}&Fields=${FIELDS_LIST}`
+    ).catch(() => [] as JFItem[]);
+    return items.map((it) => mapCatalogItem(it, kind));
 }
 
 /** Los slides del hero. Cacheada igual que los listados; ver `listCache`. */
@@ -228,7 +225,7 @@ async function fetchHomeCarousel(): Promise<CarouselSlide[]> {
             genres: it.genres,
             communityRating: it.communityRating,
             officialRating: it.officialRating,
-            hasTrailer: it.localTrailerCount != null && it.localTrailerCount > 0,
+            hasTrailer: hasLocalTrailer(it),
             localTrailerCount: it.localTrailerCount
         });
         if (slides.length >= 6) break;

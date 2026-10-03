@@ -39,7 +39,7 @@ const useSearchParam: (
 
             setValue(urlValue);
         }
-    }, [ value, previousValue, searchParams, setSearchParams, urlValue ]);
+    }, [ value, previousValue, searchParams, setSearchParams, urlValue, param, defaultValue ]);
 
     return [ value, setValue ];
 };

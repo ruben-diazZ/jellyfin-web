@@ -157,6 +157,8 @@ sw.addEventListener('install', (event) => {
 });
 
 sw.addEventListener('message', (event) => {
+    // Solo atendemos mensajes de nuestra propia página; el SW es same-origin.
+    if (event.origin !== sw.location.origin) return;
     if (event.data === 'skipWaiting') {
         sw.skipWaiting();
     }
@@ -164,12 +166,18 @@ sw.addEventListener('message', (event) => {
 
 sw.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys()
-            .then((keys) => Promise.all(
-                keys
-                    .filter((key) => key.startsWith('jfp-') && !KNOWN_CACHES.includes(key))
-                    .map((key) => caches.delete(key))
-            ))
+        Promise.all([
+            // Toma el control de las pestañas ya abiertas en cuanto activa; sin
+            // esto, la primera carga no queda cubierta hasta el siguiente
+            // navegar (y `skipWaiting` por sí solo no basta).
+            clients.claim(),
+            caches.keys()
+                .then((keys) => Promise.all(
+                    keys
+                        .filter((key) => key.startsWith('jfp-') && !KNOWN_CACHES.includes(key))
+                        .map((key) => caches.delete(key))
+                ))
+        ])
     );
 });
 
@@ -197,7 +205,6 @@ sw.addEventListener('fetch', (event) => {
 
     if (['script', 'style', 'font', 'worker'].includes(request.destination)) {
         event.respondWith(staleWhileRevalidate(request, ASSETS_CACHE, ASSETS_MAX_ENTRIES));
-        return;
     }
     // Todo lo demás pasa directo a la red.
 });
@@ -215,7 +222,7 @@ sw.addEventListener('notificationclick', function (event) {
     const urlToOpen = new URL((event.notification.data && event.notification.data.url) || '/', sw.location.origin).href;
     event.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-            for (let client of windowClients) {
+            for (const client of windowClients) {
                 if (client.url === urlToOpen && 'focus' in client) {
                     return client.focus();
                 }

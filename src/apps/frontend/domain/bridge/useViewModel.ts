@@ -63,6 +63,7 @@ export function useVmSignals<T extends object>(
         return () => unsubs.forEach((u) => { u(); });
     // `pick` es una arrow inline distinta por render pero elige los mismos
     // signals; incluirla en deps re-suscribiría en cada render sin ganar nada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [vm]);
 
     useSyncExternalStore(subscribe, () => version.current, () => version.current);
@@ -127,6 +128,10 @@ export function useViewModelLoad<T extends object>(
     useViewModel(vm);
     useEffect(() => {
         void loadFn(vm);
+        // Las deps las decide quien llama —es la escotilla de escape de este
+        // hook—: `loadFn` y `vm` cambian de identidad y no deben re-disparar
+        // la carga por sí solos.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, deps);
     return vm;
 }

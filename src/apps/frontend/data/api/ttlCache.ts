@@ -23,7 +23,7 @@ export type Stamped<T> = {
     at: number;
 };
 
-export type TtlCacheOptions = {
+type TtlCacheOptions = {
     ttlMs: number;
     /**
      * Antepone el userId de la sesión a cada clave. Los cachés que reciben el

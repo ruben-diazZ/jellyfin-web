@@ -16,7 +16,7 @@ import globalize from 'lib/globalize';
 import dom from 'utils/dom';
 import './multiSelect.scss';
 import alert from '../alert';
-import confirm from '../confirm/confirm';
+import confirm from '../confirm';
 import itemHelper from '../itemHelper';
 import datetime from 'scripts/datetime';
 
@@ -279,7 +279,7 @@ function showMenuForSelectedItems(e) {
                                 }
                                 break;
                             case 'playlist':
-                                import('../playlisteditor/playlisteditor').then(({ default: PlaylistEditor }) => {
+                                import('../playlisteditor').then(({ default: PlaylistEditor }) => {
                                     const playlistEditor = new PlaylistEditor();
                                     playlistEditor.show({
                                         items: items,
@@ -316,7 +316,7 @@ function showMenuForSelectedItems(e) {
                                 dispatchNeedsRefresh();
                                 break;
                             case 'refresh':
-                                import('../refreshdialog/refreshdialog').then(({ default: RefreshDialog }) => {
+                                import('../refreshdialog').then(({ default: RefreshDialog }) => {
                                     new RefreshDialog({
                                         itemIds: items,
                                         serverId: serverId

@@ -8,6 +8,12 @@ import { SubCollectionsCarousel } from '../SubCollectionsCarousel';
 import { ToastProvider } from '../../toast/ToastProvider';
 import type { PlaylistItem } from '../../../../domain/api';
 
+// ListCardMenu (que va dentro de cada card) usa usePlayer; sin árbol de app
+// no hay PlayerProvider, así que se sustituye por un doble.
+vi.mock('../../player/PlayerProvider', () => ({
+    usePlayer: () => ({ play: vi.fn(), prewarm: vi.fn() })
+}));
+
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 

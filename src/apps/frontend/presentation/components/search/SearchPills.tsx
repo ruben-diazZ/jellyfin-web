@@ -5,7 +5,7 @@ import globalize from 'lib/globalize';
 import { memo } from 'react';
 import { T } from '../../theme/tokens';
 
-export type MainPillProps = {
+type MainPillProps = {
     label: string;
     count: number;
     isOpen: boolean;
@@ -56,7 +56,7 @@ export const MainPill = memo(function MainPillBase({
     );
 });
 
-export type OptionPillProps = {
+type OptionPillProps = {
     label: string;
     selected: boolean;
     onClick: () => void;
@@ -105,7 +105,7 @@ export const OptionPill = memo(function OptionPillBase({
     );
 });
 
-export type CollapsibleOptionPillProps = {
+type CollapsibleOptionPillProps = {
     label: string;
     selected: boolean;
     collapsed: boolean;
@@ -148,7 +148,7 @@ export const CollapsibleOptionPill = memo(function CollapsibleOptionPillBase({
     );
 });
 
-export type AddFilterButtonProps = {
+type AddFilterButtonProps = {
     onClick: () => void;
     isOpen?: boolean;
     title?: string;

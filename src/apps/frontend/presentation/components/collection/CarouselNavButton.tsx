@@ -58,9 +58,9 @@ export function CarouselNavButton({ direction, onClick, visible, top = '50%' }: 
                 ...BASE,
                 top,
                 transform: 'translateY(-50%)',
-                ...(isLeft
-                    ? { left: -18, borderRadius: '0 8px 8px 0', borderLeft: 'none' }
-                    : { right: -18, borderRadius: '8px 0 0 8px', borderRight: 'none' }),
+                ...(isLeft ?
+                    { left: -18, borderRadius: '0 8px 8px 0', borderLeft: 'none' } :
+                    { right: -18, borderRadius: '8px 0 0 8px', borderRight: 'none' }),
                 opacity: visible ? 1 : 0,
                 pointerEvents: visible ? 'auto' : 'none'
             }}

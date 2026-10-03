@@ -12,7 +12,7 @@ import path from 'node:path';
 const STYLES_DIR = 'src/apps/frontend/presentation/styles';
 
 /** Los ficheros de estilos del frontend, en orden alfabético estable. */
-export function frontendStyleFiles(): { name: string; css: string }[] {
+function frontendStyleFiles(): { name: string; css: string }[] {
     const dir = path.resolve(process.cwd(), STYLES_DIR);
     return fs.readdirSync(dir)
         .filter((f) => f.endsWith('.css'))

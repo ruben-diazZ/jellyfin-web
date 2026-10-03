@@ -12,7 +12,7 @@ import type { SelectableItem } from '../../../domain/viewModels/SelectionViewMod
 import { useItemContextMenu } from '../controls/useItemContextMenu';
 import { useSelectionMode } from '../controls/useSelectionMode';
 
-export type CardKind = 'show' | 'movie' | 'season' | 'episode' | 'collection';
+type CardKind = 'show' | 'movie' | 'season' | 'episode' | 'collection';
 
 /** Lo que hace falta del item para navegar a su ficha y para encolarlo. */
 export type CardItem = {
@@ -51,23 +51,27 @@ export function useCardInteractions(item: CardItem, navigate: Navigate): CardInt
         watchedKey: item.watchedKey
     };
 
+    // Campos sueltos, no el objeto `item`: las tarjetas lo reconstruyen en
+    // cada render y depender del objeto recrearía el callback sin cambiar la
+    // navegación.
+    const { onOpen: onOpenProp, kind, id, showId, seasonN, epN } = item;
     const onOpen = useCallback(() => {
-        if (item.onOpen) {
-            item.onOpen();
+        if (onOpenProp) {
+            onOpenProp();
             return;
         }
-        if (item.kind === 'show') {
-            navigate({ page: 'show', showId: item.id });
-        } else if (item.kind === 'movie') {
-            navigate({ page: 'movie', movieId: item.id });
-        } else if (item.kind === 'season' && item.showId && item.seasonN != null) {
-            navigate({ page: 'season', showId: item.showId, seasonN: item.seasonN });
-        } else if (item.kind === 'episode' && item.showId && item.seasonN != null && item.epN != null) {
-            navigate({ page: 'episode', showId: item.showId, seasonN: item.seasonN, epN: item.epN });
-        } else if (item.kind === 'collection') {
-            navigate({ page: 'list', kind: 'collection', listId: item.id });
+        if (kind === 'show') {
+            navigate({ page: 'show', showId: id });
+        } else if (kind === 'movie') {
+            navigate({ page: 'movie', movieId: id });
+        } else if (kind === 'season' && showId && seasonN != null) {
+            navigate({ page: 'season', showId, seasonN });
+        } else if (kind === 'episode' && showId && seasonN != null && epN != null) {
+            navigate({ page: 'episode', showId, seasonN, epN });
+        } else if (kind === 'collection') {
+            navigate({ page: 'list', kind: 'collection', listId: id });
         }
-    }, [item.onOpen, item.kind, item.id, item.showId, item.seasonN, item.epN, navigate]);
+    }, [onOpenProp, kind, id, showId, seasonN, epN, navigate]);
 
     const sel = useSelectionMode(selectable, onOpen);
 

@@ -43,7 +43,6 @@ export function CollectionHero({
     const collectionItems = useMemo(() => items?.filter(i => i.kind === 'collection') || [], [items]);
     const mediaItems = useMemo(() => items?.filter(i => i.kind !== 'collection') || [], [items]);
 
-
     const [styleState, setStyleState] = useState(() => ({
         color: COLLECTION_STYLES.getColor(listId),
         customBackdrop: COLLECTION_STYLES.getBackdrop(listId),

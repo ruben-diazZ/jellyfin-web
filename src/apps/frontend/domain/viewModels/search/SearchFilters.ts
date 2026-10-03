@@ -1,4 +1,4 @@
-import type { Movie, Show } from '../../../data/models';
+import type { Movie } from '../../../data/models';
 import { FAVS } from '../../../data/stores/favsStore';
 import { movieKey } from '../../../data/stores/itemKeys';
 import { WATCHED } from '../../../data/stores/watchedStore';
@@ -15,7 +15,7 @@ export function isMovieWatched(movie: Movie): boolean {
     return (movie.watched ?? 0) >= 1 || WATCHED.has(movieKey(movie.id));
 }
 
-export function matchesRating(score: number, filters: readonly RatingFilter[]): boolean {
+function matchesRating(score: number, filters: readonly RatingFilter[]): boolean {
     for (const rf of filters) {
         switch (rf.operator) {
             case '>=': if (score < rf.value) return false; break;
@@ -28,7 +28,7 @@ export function matchesRating(score: number, filters: readonly RatingFilter[]): 
     return true;
 }
 
-export function matchesState(
+function matchesState(
     kind: 'show' | 'movie' | 'collection',
     id: string,
     isWatched: boolean,

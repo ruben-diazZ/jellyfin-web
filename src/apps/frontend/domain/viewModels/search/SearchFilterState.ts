@@ -25,25 +25,25 @@ export class SearchFilterState {
     );
 
     setQuery = (q: string) => { this.query.value = q; };
-    
+
     setTypeFilter = (f: TypeFilter) => {
         this.typeFilters.value = (f === 'todo' || !f) ? [] : [f];
     };
-    
+
     setStateFilter = (f: StateFilter) => {
         this.stateFilters.value = (f === 'todo' || !f) ? [] : [f];
     };
-    
+
     toggleTypeFilter = (t: TypeFilter) => {
         toggleArrayItem(this.typeFilters, t);
     };
-    
+
     toggleStateFilter = (s: StateFilter) => {
         toggleArrayItem(this.stateFilters, s);
     };
-    
+
     hasTypeFilter = (t: TypeFilter): boolean => this.typeFilters.value.includes(t);
-    
+
     hasStateFilter = (s: StateFilter): boolean => this.stateFilters.value.includes(s);
 
     setSort = (k: SearchSortKey) => { this.sortKey.value = k; };
@@ -114,7 +114,7 @@ export class SearchFilterState {
     clearRatingFilter = () => {
         this.ratingFilters.value = [];
     };
-    
+
     reset = () => {
         this.query.value = '';
         this.categoryMode.value = null;

@@ -16,6 +16,11 @@ vi.mock('../../../../domain/api', async (importActual) => {
     };
 });
 
+// ListCardMenu usa usePlayer: fuera del árbol de la app no hay PlayerProvider.
+vi.mock('../../player/PlayerProvider', () => ({
+    usePlayer: () => ({ play: vi.fn(), prewarm: vi.fn() })
+}));
+
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 

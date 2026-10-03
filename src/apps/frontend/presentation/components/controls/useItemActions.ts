@@ -6,8 +6,8 @@ import { useSession } from '../../../domain/bridge/useSession';
 import { usePlayer } from '../player/PlayerProvider';
 import { queueVM } from '../../../domain/viewModels/QueueViewModel';
 import { tasksVM } from '../../../domain/viewModels/TasksViewModel';
-import { selectionVM, type SelectableItem } from '../../../domain/viewModels/SelectionViewModel';
-import { useSignalSelector } from '../../../domain/bridge/useViewModel';
+import { type SelectableItem } from '../../../domain/viewModels/SelectionViewModel';
+import { useSelectionToggle } from './useSelectionMode';
 import {
     refreshItemMetadata,
     deleteItem,
@@ -140,21 +140,7 @@ export function useItemActions({
         a.remove();
     };
 
-    const isSelected = useSignalSelector(
-        selectionVM.selectedIds,
-        (ids) => (selectable ? ids.has(selectable.id) : false)
-    );
-
-    const doSelect = () => {
-        if (!selectable) return;
-        if (onSelect) {
-            onSelect();
-        } else if (!selectionVM.selecting.value) {
-            selectionVM.start(selectable);
-        } else {
-            selectionVM.toggle(selectable);
-        }
-    };
+    const { isSelected, select: doSelect } = useSelectionToggle(selectable, onSelect);
 
     const doRemoveFromList = parentListId ? async () => {
         try {

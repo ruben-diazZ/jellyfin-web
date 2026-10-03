@@ -17,7 +17,7 @@ export function isStateFilter(v: string): v is StateFilter {
     return STATE_FILTERS.includes(v);
 }
 
-export type SearchFiltersState = {
+type SearchFiltersState = {
     typeFilters: TypeFilter[];
     stateFilters: StateFilter[];
     tagFilters: string[];

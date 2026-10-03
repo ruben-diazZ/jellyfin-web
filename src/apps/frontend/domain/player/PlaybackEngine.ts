@@ -18,7 +18,7 @@ import type { Signal } from '@preact/signals-core';
 
 const RETRY_SOURCE_MS = 2000;
 
-export interface PlaybackEngineState {
+interface PlaybackEngineState {
     video: HTMLVideoElement | null;
     loading: Signal<boolean>;
     error: Signal<string | null>;
@@ -58,11 +58,16 @@ export class PlaybackEngine {
     ) {}
 
     get isClosed() { return this.closed; }
-    
+
     setHasStarted(v: boolean) { this.hasStarted = v; }
 
     async open(itemId: string, opts: { startTicks?: number; title?: string } = {}) {
         if (!this.state.video) return;
+        // `close()` marca `closed` y nada lo reseteaba: al cambiar de item en
+        // /video se reuse la misma instancia (efecto por itemId, sin remount),
+        // así que sin esto el segundo `open()` salía por el guard y no
+        // reproducía nada. Reabrir es exactamente lo que hace `open()`.
+        this.closed = false;
         this.itemId = itemId;
         this.state.title.value = opts.title ?? '';
         this.startSeconds = (opts.startTicks ?? 0) / TICKS_PER_SECOND;
@@ -73,14 +78,14 @@ export class PlaybackEngine {
         this.hasStarted = false;
         this.state.autoNext.reset();
         this.resumeSeconds = this.startSeconds;
-        
+
         this.contextReady = this.loadContext(itemId);
         if (this.state.prefs.hasAny()) await this.contextReady;
         if (this.closed || this.itemId !== itemId) return;
-        
+
         await this.loadSource(this.state.prefs.tracksFor(this.context));
         if (this.closed || this.itemId !== itemId) return;
-        
+
         this.state.progress.startPlayback(itemId, this.decision?.playMethod);
         void this.api.playback.reportPlaybackStart(itemId, this.decision?.playMethod);
         this.state.mediaSessionStart();
@@ -191,7 +196,7 @@ export class PlaybackEngine {
             const subStream = subIndex == null ?
                 null :
                 decision.subtitleStreams.find((s: any) => s.index === subIndex) ?? null;
-            
+
             if (subStream?.isText) {
                 this.state.subtitles.selectedSubtitle.value = subStream.index;
                 this.state.subtitles.publishSubtitle(this.api.playback.subtitleVttUrl(

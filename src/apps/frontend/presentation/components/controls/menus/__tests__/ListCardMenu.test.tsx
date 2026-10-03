@@ -20,6 +20,10 @@ vi.mock('../../../toast/ToastProvider', () => ({
     useToast: () => mocks.toast
 }));
 
+vi.mock('../../../player/PlayerProvider', () => ({
+    usePlayer: () => ({ play: vi.fn(), prewarm: vi.fn() })
+}));
+
 vi.mock('../../../admin/editor/MetadataEditor', () => ({
     MetadataEditor: (props: { initialTab: string; onClose: () => void }) => {
         mocks.editor(props);

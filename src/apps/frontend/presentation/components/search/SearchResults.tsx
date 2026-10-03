@@ -7,12 +7,10 @@ import { useResponsive } from '../../theme/responsive';
 import { SearchResultCard } from '../cards/SearchResultCard';
 import { SortControl } from '../controls/SortControl';
 import { EmptyState } from '../skeleton/Skeleton';
-import { searchVM } from '../../../domain/viewModels/SearchViewModel';
+import { searchVM, type SearchSortKey } from '../../../domain/viewModels/SearchViewModel';
 import { useVmSignals } from '../../../domain/bridge/useViewModel';
 import type { Navigate } from '../../../app/router';
 import type { CatalogItem } from '../../../domain/models';
-
-import type { SearchSortKey } from '../../../domain/viewModels/SearchViewModel';
 
 const PAGE_SIZE = 48;
 

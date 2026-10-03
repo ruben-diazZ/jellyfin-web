@@ -13,7 +13,7 @@ import { fnv1a } from 'utils/hash';
 import { CatalogViewModel } from './CatalogViewModel';
 import { runtimeMinutes } from '../utils/runtime';
 
-export type LibraryKind = 'series' | 'movies';
+type LibraryKind = 'series' | 'movies';
 export type { SortKey };
 
 /** Lo que hace falta de un item para ordenarlo; lo cumplen Show y Movie. */
@@ -22,8 +22,6 @@ type Sortable = Pick<Show | Movie, 'id' | 'title' | 'year' | 'rating' | 'runtime
 // `numeric` para que «Temporada 2» vaya antes que «Temporada 10», y
 // `sensitivity: 'base'` para que los acentos no manden a «Ángel» al final.
 const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-
-
 
 function compareBy(key: SortKey, seed: number) {
     return (a: Sortable, b: Sortable): number => {

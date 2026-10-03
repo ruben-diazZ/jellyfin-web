@@ -1,4 +1,3 @@
-import globalize from 'lib/globalize';
 import { memo } from 'react';
 import { T } from '../../theme/tokens';
 import { Ic } from '../../theme/icons';

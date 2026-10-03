@@ -13,8 +13,8 @@ import { apiService, type ApiService, type DiscoveredServer, type PublicUser } f
 
 const SERVER_URL_KEY = 'jfp-server-url';
 
-export type LoginStep = 'server' | 'users' | 'password' | 'manual' | 'login';
-export type LoginResult = { ok: boolean; message: string };
+type LoginStep = 'server' | 'users' | 'password' | 'manual' | 'login';
+type LoginResult = { ok: boolean; message: string };
 export type { DiscoveredServer, PublicUser };
 
 export class LoginViewModel {

@@ -47,7 +47,8 @@ describe('serviceworker.js (invariantes)', () => {
     it('excluye los streams A/V de la caché', () => {
         expect(sw).toContain('isMediaStream');
         // Los patrones de exclusión de vídeo/audio siguen presentes.
-        expect(sw).toMatch(/videos\|audio/);
+        expect(sw).toContain('/videos/');
+        expect(sw).toContain('/audio/');
         expect(sw).toContain('m3u8');
     });
 

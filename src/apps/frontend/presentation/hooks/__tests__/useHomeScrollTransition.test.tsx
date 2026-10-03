@@ -62,15 +62,15 @@ describe('useHomeScrollTransition', () => {
         await mount(<HookTester />);
 
         await act(async () => {
-            window.scrollY = 450; // 50% del umbral de 900px (1000 * 0.9)
+            window.scrollY = 275; // 50% del umbral vertical (1000 * 0.55)
             window.dispatchEvent(new Event('scroll'));
             await new Promise((resolve) => requestAnimationFrame(resolve));
         });
 
-        expect(latestResult!.scrollY).toBe(450);
+        expect(latestResult!.scrollY).toBe(275);
         expect(latestResult!.progress).toBeCloseTo(0.5, 2);
-        expect(latestResult!.heroContentOpacity).toBeLessThan(0.5);
-        expect(latestResult!.heroBackdropOpacity).toBeCloseTo(0.67, 2);
+        expect(latestResult!.heroContentOpacity).toBeCloseTo(0.25, 2);
+        expect(latestResult!.heroBackdropOpacity).toBeCloseTo(0.25, 2);
         // Los títulos se mantienen ocultos mientras las cartas están emergiendo
         expect(latestResult!.titleOpacity).toBe(0);
     });
@@ -79,7 +79,7 @@ describe('useHomeScrollTransition', () => {
         await mount(<HookTester />);
 
         await act(async () => {
-            window.scrollY = 950; // Supera el umbral de 900px
+            window.scrollY = 600; // Supera el umbral vertical (1000 * 0.55)
             window.dispatchEvent(new Event('scroll'));
             await new Promise((resolve) => requestAnimationFrame(resolve));
         });

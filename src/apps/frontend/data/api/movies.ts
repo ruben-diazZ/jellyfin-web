@@ -5,11 +5,10 @@ import { WATCHED } from '../stores/watchedStore';
 import { isDeleted, itemGoneError } from './deleted';
 import { apiFetch, fetchUserItems, noSessionError } from './http';
 import {
-    extractMediaBadges,
+    directorsOf,
+    hasLocalTrailer,
     mapCommonFields,
-    summarizeAudio,
-    summarizeSubtitles,
-    summarizeVideo,
+    mapMediaSummary,
     watchedFraction
 } from './itemMapping';
 import { cachedList } from './listCache';
@@ -19,27 +18,13 @@ import { FIELDS_DETAIL, FIELDS_GRID, GRID_IMAGE_TYPES, type JFItem } from './typ
 
 // Exportado para las consultas de `discover`: ver la nota en shows.ts.
 export function mapMovie(item: JFItem): Movie {
-    const directors = [...new Set(
-        (item.People ?? [])
-            .filter((p) => p.Type === 'Director')
-            .map((p) => p.Name)
-            .filter(Boolean)
-    )].join(', ');
-
-    const source = item.MediaSources?.[0];
-    const streams = source?.MediaStreams ?? [];
-
     return {
         ...mapCommonFields(item),
-        director: directors,
+        director: directorsOf(item),
         watched: watchedFraction(item),
         remaining: '',
-        mediaBadges: extractMediaBadges(streams),
-        video: summarizeVideo(streams),
-        audio: summarizeAudio(streams),
-        subtitles: summarizeSubtitles(streams),
-        container: source?.Container ?? item.Container,
-        hasTrailer: item.LocalTrailerCount != null && item.LocalTrailerCount > 0,
+        ...mapMediaSummary(item),
+        hasTrailer: hasLocalTrailer(item),
         localTrailerCount: item.LocalTrailerCount
     };
 }

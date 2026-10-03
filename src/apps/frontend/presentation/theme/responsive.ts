@@ -99,6 +99,16 @@ export function useLandscape(): boolean {
 }
 
 /**
+ * Ficha en vertical: cualquier viewport más alto que ancho usa el formato de
+ * móvil —hero reducido, con la sinopsis ya a la vista— aunque el ancho lo
+ * clasifique como escritorio. Antes se exigía táctil y <1024px, así que un
+ * iPad grande o una ventana de escritorio en vertical enseñaban solo el hero.
+ */
+export function useMobilePortrait(): boolean {
+    return !useLandscape();
+}
+
+/**
  * Tablet suficientemente alta para que el rail lateral tenga sentido. Una
  * pantalla casi cuadrada (por ejemplo 943×992) conserva el layout tablet,
  * pero usa la barra inferior centrada como un móvil para no dejar una franja

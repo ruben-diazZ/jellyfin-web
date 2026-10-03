@@ -60,7 +60,7 @@ export function initSwipeBack(): () => void {
         const isRtl = document.dir === 'rtl' || document.documentElement.dir === 'rtl';
         const isLeftEdge = startX <= SWIPE_BACK_EDGE_PX;
         const isRightEdge = window.innerWidth - startX <= SWIPE_BACK_EDGE_PX;
-        
+
         let validDx = false;
         if (!isRtl && isLeftEdge && dx >= SWIPE_BACK_MIN_DX) validDx = true;
         if (isRtl && isRightEdge && dx <= -SWIPE_BACK_MIN_DX) validDx = true;

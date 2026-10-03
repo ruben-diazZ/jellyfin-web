@@ -16,7 +16,7 @@
 // obliga a regenerar (`bun run autotag --force`) para que el modelo la use.
 
 /** Una etiqueta y la pista que se le da al modelo para desambiguarla. */
-export type VocabularyEntry = {
+type VocabularyEntry = {
     tag: string;
     hint: string;
 };

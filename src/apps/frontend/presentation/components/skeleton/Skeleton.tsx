@@ -4,7 +4,7 @@ import { useResponsive } from '../../theme/responsive';
 // Animated placeholders shown while a title is still loading its
 // poster/backdrop from the Jellyfin API.
 
-export function SkeletonPoster() {
+function SkeletonPoster() {
     const r = useResponsive();
     const w = r.touch ? r.cardW : 230;
     return (
@@ -15,7 +15,7 @@ export function SkeletonPoster() {
     );
 }
 
-export function SkeletonLandscape() {
+function SkeletonLandscape() {
     const r = useResponsive();
     const w = r.touch ? (r.mobile ? 312 : 364) : 416;
     return (

@@ -8,9 +8,11 @@ function setWidth(px: number) {
     Object.defineProperty(window, 'innerWidth', { value: px, configurable: true });
 }
 
-function resize(px: number) {
+function resize(px: number): Promise<void> {
     setWidth(px);
     window.dispatchEvent(new Event('resize'));
+    // apply() va con un debounce de 100ms para no recalcular en cada evento.
+    return new Promise((resolve) => setTimeout(resolve, 150));
 }
 
 describe('adaptiveLayout (activación por viewport)', () => {
@@ -61,22 +63,22 @@ describe('adaptiveLayout (activación por viewport)', () => {
         expect(html().contains('layout-tablet')).toBe(false);
     });
 
-    it('reacciona al redimensionar en caliente entre los tres modos', () => {
+    it('reacciona al redimensionar en caliente entre los tres modos', async () => {
         document.documentElement.classList.add('layout-desktop');
         document.body.classList.add('jf-frontend-active');
         setWidth(1280);
         initAdaptiveLayout();
         expect(html().contains('layout-desktop')).toBe(true);
 
-        resize(800);
+        await resize(800);
         expect(html().contains('layout-tablet')).toBe(true);
         expect(html().contains('layout-desktop')).toBe(false);
 
-        resize(390);
+        await resize(390);
         expect(html().contains('layout-mobile')).toBe(true);
         expect(html().contains('layout-tablet')).toBe(false);
 
-        resize(1400);
+        await resize(1400);
         expect(html().contains('layout-desktop')).toBe(true);
         expect(html().contains('layout-mobile')).toBe(false);
     });

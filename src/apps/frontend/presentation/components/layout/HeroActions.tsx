@@ -25,9 +25,11 @@ type ButtonProps = {
     progress?: number;
     /** Qué dice el botón. Recibe si el ratón está encima. */
     label: (hover: boolean) => ReactNode;
+    /** Reduce el padding interno para ahorrar espacio vertical (ej. en el Home móvil). */
+    compact?: boolean;
 };
 
-export function HeroPlayButton({ onClick, onHover, complete, progress = 0, label }: ButtonProps) {
+export function HeroPlayButton({ onClick, onHover, complete, progress = 0, label, compact }: ButtonProps) {
     const [hover, setHover] = useState(false);
     const inProgress = progress > 0 && progress < 1;
     return (
@@ -46,7 +48,7 @@ export function HeroPlayButton({ onClick, onHover, complete, progress = 0, label
             onFocus={() => onHover?.()}
             style={{
                 position: 'relative', overflow: 'hidden',
-                display: 'flex', alignItems: 'center', gap: 10, padding: '14px 28px',
+                display: 'flex', alignItems: 'center', gap: 10, padding: compact ? '10px 24px' : '14px 28px',
                 background: complete ? '#fff' : 'transparent',
                 color: complete ? '#000' : '#fff',
                 border: complete ? 'none' : '1px solid rgba(255,255,255,0.4)',
@@ -88,13 +90,15 @@ type RowProps = {
     more: ReactNode;
     /** La ficha de película centra la fila; la de serie la deja a la izquierda. */
     center?: boolean;
+    /** Fuerza el margen superior en lugar del espaciado por defecto. */
+    marginTop?: number | string;
 };
 
-export function HeroActionsRow({ children, myList, extra, more, center }: RowProps) {
+export function HeroActionsRow({ children, myList, extra, more, center, marginTop }: RowProps) {
     const r = useResponsive();
     return (
         <div style={{
-            marginTop: r.touch ? 22 : 36,
+            marginTop: marginTop !== undefined ? marginTop : (r.touch ? 22 : 36),
             display: 'flex', alignItems: 'center',
             gap: r.touch ? 12 : 18, flexWrap: 'wrap',
             justifyContent: center ? 'center' : undefined
@@ -111,6 +115,31 @@ export function HeroActionsRow({ children, myList, extra, more, center }: RowPro
                 </>
             )}
             {more}
+        </div>
+    );
+}
+
+/**
+ * El botón de play anclado al borde inferior del hero, visible solo mientras
+ * el trailer está en marcha en vertical: entonces el bloque de texto se
+ * desvanece y este botón discreto queda al alcance para volver a la
+ * reproducción. Película y serie lo montaban clonado.
+ */
+export function HeroFloatingPlay({ visible, children }: { visible: boolean; children: ReactNode }) {
+    return (
+        <div style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            paddingBottom: 5,
+            opacity: visible ? 0.65 : 0,
+            pointerEvents: visible ? 'auto' : 'none',
+            transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)',
+            zIndex: 10
+        }}>
+            {children}
         </div>
     );
 }

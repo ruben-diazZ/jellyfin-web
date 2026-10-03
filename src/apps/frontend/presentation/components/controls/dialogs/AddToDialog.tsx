@@ -45,7 +45,7 @@ export function AddToDialog({
         create: globalize.translate(isPlaylist ? 'CreatePlaylist' : 'CreateCollection')
     };
 
-    const { data: entries, error, mutate: setEntries } = useFetch(async () => {
+    const { data: entries, error } = useFetch(async () => {
         const fetchEntries = isPlaylist ? getPlaylists : getCollections;
         const list = await fetchEntries();
         const excluded = new Set(idKey.split(','));

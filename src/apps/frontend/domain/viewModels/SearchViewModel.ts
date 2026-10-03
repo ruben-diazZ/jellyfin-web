@@ -9,30 +9,20 @@
 //
 // Regla MVVM: esta clase no importa React ni nada de presentation/.
 
-import { computed, effect, signal, type Signal } from '@preact/signals-core';
+import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
 import { ITEM_MUTATED_EVENT } from '../../data/api/mutations';
-import { PROTO_DATA, type Movie, type Show, type ListEntry } from '../../data/models';
+import { type Movie, type Show, type ListEntry } from '../../data/models';
 import { FAVS } from '../../data/stores/favsStore';
-import { episodeKey } from '../../data/stores/itemKeys';
 import { WATCHED } from '../../data/stores/watchedStore';
 import type { SavedView } from '../../data/stores/viewsStore';
-import type { SortKey } from '../../data/stores/librarySortStore';
-import { MUTATION_DEBOUNCE_MS } from './utils/mutationSubscription';
 import { registerTagSource } from './utils/knownTags';
 import { guardedLoad } from './utils/guardedLoad';
 import { LoadGuard } from './utils/loadGuard';
-import { getItemGenres, type GenresItem } from '../genres';
-import { runtimeMinutes } from '../utils/runtime';
-import { isShowFullyWatched } from '../showWatched';
-import { getItemTags, normalizeTagForSearch } from '../tags';
 import { SearchViewManager } from './search/SearchViewManager';
 import { RemoteSearchManager } from './search/RemoteSearchManager';
-import { LocalSearchEngine, type LocalSearchState } from './search/LocalSearchEngine';
+import { LocalSearchEngine } from './search/LocalSearchEngine';
 import { TagManager } from './search/TagManager';
-
-import { parseQuery, normalizeSearchText } from './search/SearchQueryParser';
-import { type FilterCriteria, matchesFilters, isMovieWatched } from './search/SearchFilters';
 
 export type {
     FilterCategory,
@@ -54,17 +44,9 @@ export type SearchResult =
     | (Movie & { kind: 'movie' })
     | (ListEntry & { kind: 'collection' });
 
-
-
 import { SearchFilterState, type SearchSortKey } from './search/SearchFilterState';
 
 export type { SearchSortKey };
-
-const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-
-
-
-
 
 export class SearchViewModel {
     filters = new SearchFilterState();
@@ -187,8 +169,6 @@ export class SearchViewModel {
         });
     }
 
-
-
     private activeSubs = 0;
     private cleanupEvents: (() => void) | null = null;
 
@@ -201,7 +181,7 @@ export class SearchViewModel {
         if (this.activeSubs === 1) {
             const bumpFavs = () => { this.favsVersion.value++; };
             const bumpWatched = () => { this.watchedVersion.value++; };
-            
+
             window.addEventListener(FAVS.event, bumpFavs);
             window.addEventListener(WATCHED.event, bumpWatched);
             window.addEventListener(ITEM_MUTATED_EVENT, this.tagManager.onMutated);

@@ -13,7 +13,7 @@ import { PageTitle, SectionTitle } from '../components/layout/Title';
 import { CollectionCard } from '../components/collection/CollectionCard';
 import { PillButton } from '../components/controls/fields';
 import { CreateCollectionDialog, CreatePlaylistDialog } from '../components/controls/dialogs/CreateCollectionDialog';
-import { LISTS, type ListKind, type ListRef } from '../../domain/stores';
+import { type ListKind, type ListRef } from '../../domain/stores';
 import { useListsSync } from '../../domain/bridge/useLists';
 import { useResponsive } from '../theme/responsive';
 import type { Navigate, Route } from '../../app/router';

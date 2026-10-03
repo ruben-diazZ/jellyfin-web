@@ -11,7 +11,7 @@ import { DetailPageShell } from '../components/layout/DetailPageShell';
 import { SynopsisText } from '../components/layout/SynopsisText';
 import { Nav } from '../components/layout/Nav';
 import { buildShowBreadcrumbs } from '../utils/breadcrumbs';
-import { formatEpisodeCode, formatHM, formatRuntime } from '../utils/format';
+import { formatEpisodeCode } from '../utils/format';
 import { ShowMetadataRows } from '../components/layout/ShowMetadataRows';
 import { ScrollHint } from '../components/layout/ScrollHint';
 import { PlayBtn } from '../components/controls/buttons/PlayBtn';

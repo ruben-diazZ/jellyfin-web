@@ -3,18 +3,18 @@ import globalize from 'lib/globalize';
 import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import { T } from '../../../theme/tokens';
 import { Ic } from '../../../theme/icons';
-import { useToast } from '../../toast/ToastProvider';
 import { COLLECTION_STYLES, LISTS, type ListKind } from '../../../../domain/stores';
-import { selectionVM, type SelectableItem } from '../../../../domain/viewModels/SelectionViewModel';
-import { useSignalSelector } from '../../../../domain/bridge/useViewModel';
+import { type SelectableItem } from '../../../../domain/viewModels/SelectionViewModel';
+import { useSelectionToggle } from '../useSelectionMode';
 import { PopupPanel } from '../PopupPanel';
 import { MenuEntry } from './MenuEntry';
 import { AddToDialog } from '../dialogs/AddToDialog';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { ColorPickerDialog } from '../dialogs/ColorPickerDialog';
 import { MetadataEditor } from '../../admin/editor/MetadataEditor';
-import { playbackManager } from 'components/playback/playbackmanager';
-import { getItemRaw } from '../../../../domain/api';
+import { usePlayer } from '../../player/PlayerProvider';
+import { getCollectionItems } from '../../../../domain/api';
+import { logger } from '../../../../shared/logger';
 
 // Menú contextual de una lista o colección (tres puntos).
 // Para colecciones ofrece el mismo flujo y opciones estándar que una película o serie:
@@ -51,7 +51,8 @@ export function ListCardMenu({
     kind, listId, title, logo, onChanged, onDeleted, size = 26, hideTrigger, handle,
     selectable, onSelect, parentListId
 }: Props) {
-    const { run, loading: busy, toast } = useAsyncToast();
+    const { run, loading: busy } = useAsyncToast();
+    const { play } = usePlayer();
     const btnRef = useRef<HTMLButtonElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const [open, setOpen] = useState(false);
@@ -63,21 +64,7 @@ export function ListCardMenu({
     const [colorDialog, setColorDialog] = useState(false);
     const [editorTab, setEditorTab] = useState<'metadata' | 'identify' | 'images' | null>(null);
 
-    const isSelected = useSignalSelector(
-        selectionVM.selectedIds,
-        (ids) => (selectable ? ids.has(selectable.id) : false)
-    );
-
-    const doSelect = () => {
-        if (!selectable) return;
-        if (onSelect) {
-            onSelect();
-        } else if (!selectionVM.selecting.value) {
-            selectionVM.start(selectable);
-        } else {
-            selectionVM.toggle(selectable);
-        }
-    };
+    const { isSelected, select: doSelect } = useSelectionToggle(selectable, onSelect);
 
     const custom = LISTS.hasCustomCover(kind, listId);
     const customColor = kind === 'collection' ? COLLECTION_STYLES.getColor(listId) : undefined;
@@ -268,8 +255,15 @@ export function ListCardMenu({
                         <MenuEntry disabled={busy} onClick={async () => {
                             setOpen(false);
                             await run(async () => {
-                                const item = await getItemRaw(listId);
-                                playbackManager.shuffle(item);
+                                // Un item al azar de la colección, como el
+                                // shuffle de la ficha de serie: el reproductor
+                                // propio no encola la lista entera.
+                                const items = await getCollectionItems(listId);
+                                if (items.length === 0) return;
+                                const arr = new Uint32Array(1);
+                                crypto.getRandomValues(arr);
+                                const choice = items[arr[0] % items.length];
+                                play({ itemId: choice.id, title: choice.title });
                             });
                         }}>
                             {globalize.translate('ShufflePlay') || globalize.translate('Shuffle')}
@@ -374,7 +368,7 @@ export function ListCardMenu({
                                 await LISTS.refresh();
                             }
                         } catch (e) {
-                            // Ignorar error de refresh
+                            logger.debug('No se pudo refrescar la lista tras editar', e);
                         } finally {
                             onChanged();
                         }

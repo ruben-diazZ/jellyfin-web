@@ -19,7 +19,7 @@ function pointerIsOverBars(
     return bars.some((bar) => pointInRect(point, bar.getBoundingClientRect()));
 }
 
-export interface UseOsdVisibilityOptions {
+interface UseOsdVisibilityOptions {
     containerRef: RefObject<HTMLElement>;
     playing: boolean;
     isFullscreen: boolean;
@@ -96,6 +96,9 @@ export function useOsdVisibility({
         return () => {
             if (skipHideTimer.current) clearTimeout(skipHideTimer.current);
         };
+        // Depende de con qué segmento cambia, no del objeto: incluir
+        // `activeSegment` re-armaría el temporizador en cada tick del player.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeSegment?.kind, activeSegment?.start, showSkip]);
 
     useEffect(() => { showControls(); }, [playing, showControls]);

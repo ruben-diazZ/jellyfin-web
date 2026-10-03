@@ -48,7 +48,6 @@ type Props = {
     aspectRatio?: string;
 };
 
-
 /**
  * Ancho del póster en desktop. Compactado a 185px para dar mayor densidad
  * visual de catálogo cinematográfico (5–6 tarjetas por pantalla).

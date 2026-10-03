@@ -75,6 +75,15 @@ export function VideoPlayer({
         }, 2200); // OSD_NOTICE_MS
     }, []);
 
+    // Reproducir una entrada de la cola la consume. Si se dejara dentro, al
+    // terminar el item el auto-avance (`takeNext`) la volvería a tomar y se
+    // reproduciría en bucle. Vale tanto para una entrada de la cola como para
+    // el «siguiente episodio» (en cuyo caso `takeFor` no encuentra nada).
+    const playQueued = useCallback((entry: QueueEntry) => {
+        queueVM.takeFor(entry.itemId);
+        onPlayQueued(entry);
+    }, [onPlayQueued]);
+
     const isFullscreen = videoPlayerVM.fullscreen.value;
     const playing = videoPlayerVM.playing.value;
     const activeSegment = videoPlayerVM.activeSegment.value;
@@ -94,15 +103,15 @@ export function VideoPlayer({
     useKeyboardShortcuts({
         queueItems,
         shortcutsOpen,
-        onPlayQueued,
+        onPlayQueued: playQueued,
         onClose,
         showControls,
         showNotice,
         setShortcutsOpen
     });
 
-    const onPlayQueuedRef = useRef(onPlayQueued);
-    onPlayQueuedRef.current = onPlayQueued;
+    const onPlayQueuedRef = useRef(playQueued);
+    onPlayQueuedRef.current = playQueued;
 
     const { touch, portrait } = useTouchPlayback();
     // Controles bloqueados (solo táctil): oculta OSD e ignora gestos hasta
@@ -169,7 +178,7 @@ export function VideoPlayer({
             video.removeEventListener('enterpictureinpicture', remount);
             video.removeEventListener('leavepictureinpicture', remount);
         };
-    }, [subtitleUrl]);
+    }, [subtitleUrl, subtitleTrackRef]);
 
     const loading = videoPlayerVM.loading.value;
     const buffering = videoPlayerVM.buffering.value;
@@ -325,7 +334,7 @@ export function VideoPlayer({
                     onClick={(e) => {
                         e.stopPropagation();
                         haptic('select');
-                        onPlayQueued({ itemId: nextEpisode.id, title: nextEpisode.title });
+                        playQueued({ itemId: nextEpisode.id, title: nextEpisode.title });
                     }}
                 >
                     <span
@@ -408,9 +417,8 @@ export function VideoPlayer({
                     <QueuePanel
                         dense
                         onPlay={(entry) => {
-                            queueVM.takeFor(entry.itemId);
                             setQueueOpen(false);
-                            onPlayQueued(entry);
+                            playQueued(entry);
                         }}
                     />
                 </div>

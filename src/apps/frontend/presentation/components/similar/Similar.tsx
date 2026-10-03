@@ -28,6 +28,19 @@ export function Similar({ currentId, navigate }: Props) {
     const movies = similarVM.movies.value;
     if (shows.length === 0 && movies.length === 0) return null;
 
+    const mixedNodes = [];
+    const maxLen = Math.max(shows.length, movies.length);
+    for (let i = 0; i < maxLen; i++) {
+        if (i < shows.length) {
+            const s = shows[i];
+            mixedNodes.push(<PosterCard key={`s-${s.id}`} slide={s} navigate={navigate} />);
+        }
+        if (i < movies.length) {
+            const m = movies[i];
+            mixedNodes.push(<MovieCard key={`m-${m.id}`} movie={m} navigate={navigate} />);
+        }
+    }
+
     return (
         <div style={{ marginTop: 88 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, marginBottom: 24 }}>
@@ -41,8 +54,7 @@ export function Similar({ currentId, navigate }: Props) {
                 </div>
             </div>
             <div style={{ display: 'flex', gap: 24, overflowX: 'auto' }}>
-                {shows.map((s) => <PosterCard key={`s-${s.id}`} slide={s} navigate={navigate} />)}
-                {movies.map((m) => <MovieCard key={`m-${m.id}`} movie={m} navigate={navigate} />)}
+                {mixedNodes}
             </div>
         </div>
     );

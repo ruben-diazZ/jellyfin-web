@@ -23,7 +23,7 @@ import '../../elements/emby-button/emby-button';
 import '../../elements/emby-button/paper-icon-button-light';
 import './imageeditor.scss';
 import alert from '../alert';
-import confirm from '../confirm/confirm';
+import confirm from '../confirm';
 import template from './imageeditor.template.html';
 
 const enableFocusTransform = !browser.slow && !browser.edge;

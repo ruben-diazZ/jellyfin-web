@@ -28,7 +28,7 @@ import 'elements/emby-button/paper-icon-button-light';
 import 'elements/emby-select/emby-select';
 
 import 'material-design-icons-iconfont';
-import '../formdialog.scss';
+import './formdialog.scss';
 
 interface DialogElement extends HTMLDivElement {
     playlistId?: string
@@ -155,7 +155,7 @@ function addToPlaylist(dlg: DialogElement, id: string) {
         playbackManager.queue({
             serverId: currentServerId,
             ids: itemIds.split(',')
-        }).catch((err: any) => {
+        }).catch((err: unknown) => {
             console.error('[PlaylistEditor] failed to add to queue', err);
         });
         dlg.submitted = true;

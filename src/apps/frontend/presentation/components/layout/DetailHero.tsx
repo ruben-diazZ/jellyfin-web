@@ -94,7 +94,6 @@ type FrameProps = {
     trailerState?: HeroTrailerState;
     isMuted?: boolean;
     isPaused?: boolean;
-    onToggleMute?: () => void;
     onError?: (err?: unknown) => void;
     /** Alto personalizado para el hero (por defecto 100vh) */
     height?: string;
@@ -109,7 +108,7 @@ type FrameProps = {
 export function HeroFrame({
     hero, backdrop, backdrops, nav, children, footer, pos, pad, scrim, blurred,
     onContextMenu, trailerSource, trailerState = 'idle', isMuted = true, isPaused = false,
-    onToggleMute, onError, height, backdropHeight
+    onError, height, backdropHeight
 }: FrameProps) {
     const layout = useHeroLayout(hero);
     const place = pos ? HERO_POS[pos] : layout.pos;
@@ -120,7 +119,18 @@ export function HeroFrame({
 
     return (
         <>
-            {nav}
+            <div style={{
+                // Ocultar cabecera al iniciar el tráiler para ser más minimalista.
+                // Reaparece gradualmente a medida que el usuario hace scroll.
+                opacity: (trailerState === 'transitioning' || trailerState === 'playing') && r.touch ? Math.min(1, trans.scrollY / 50) : 1,
+                pointerEvents: ((trailerState === 'transitioning' || trailerState === 'playing') && r.touch && trans.scrollY < 20) ? 'none' : 'auto',
+                transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)',
+                willChange: 'opacity',
+                zIndex: 50,
+                position: 'relative'
+            }}>
+                {nav}
+            </div>
             <section
                 onContextMenu={onContextMenu}
                 style={{
@@ -141,18 +151,18 @@ export function HeroFrame({
                     zIndex: 1,
                     opacity: trans.heroBackdropOpacity,
                     pointerEvents: trans.heroInteractive ? 'auto' : 'none',
-                    willChange: 'opacity'
+                    transition: 'height 500ms cubic-bezier(0.25, 1, 0.5, 1)',
+                    willChange: 'opacity, height'
                 }}
             >
-                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: backdropHeight ?? '100%', overflow: 'hidden' }}>
+                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: backdropHeight ?? '100%', overflow: 'hidden', transition: 'height 500ms cubic-bezier(0.25, 1, 0.5, 1)', willChange: 'height' }}>
                     <Backdrop src={backdrop} srcs={backdrops} sharp blurred={blurred} bottomFade={false} />
-                    
+
                     {trailerSource && trailerState !== 'idle' && (
                         <HeroTrailerVideo
                             source={trailerSource}
                             isMuted={isMuted}
                             isPaused={isPaused}
-                            onToggleMute={onToggleMute}
                             onError={onError ?? (() => {})}
                         />
                     )}
@@ -161,9 +171,9 @@ export function HeroFrame({
                         <div style={{
                             position: 'absolute', inset: 0, pointerEvents: 'none',
                             // Degradado más agresivo si hay backdropHeight (para fundir con el negro del resto del hero)
-                            background: backdropHeight 
-                                ? `linear-gradient(to top, #000 0%, rgba(0,0,0,0.8) 15%, transparent 60%)`
-                                : `linear-gradient(to top, rgba(0,0,0,${scrimAlpha}) 0%, rgba(0,0,0,${(scrimAlpha * 0.45).toFixed(2)}) 24%, transparent 56%)`
+                            background: backdropHeight ?
+                                'linear-gradient(to top, #000 0%, rgba(0,0,0,0.8) 15%, transparent 60%)' :
+                                `linear-gradient(to top, rgba(0,0,0,${scrimAlpha}) 0%, rgba(0,0,0,${(scrimAlpha * 0.45).toFixed(2)}) 24%, transparent 56%)`
                         }} />
                     )}
                 </div>
@@ -209,7 +219,7 @@ export function HeroFrame({
                 )}
             </section>
             {/* Espaciador en el flujo del documento para reservar el alto de pantalla del hero */}
-            <div style={{ height: height ?? heroHeight(r.touch), pointerEvents: 'none' }} />
+            <div style={{ height: height ?? heroHeight(r.touch), transition: 'height 500ms cubic-bezier(0.25, 1, 0.5, 1)', pointerEvents: 'none' }} />
         </>
     );
 }
@@ -220,20 +230,27 @@ type GenresProps = {
     fontSize: number;
     marginBottom: number;
     justifyContent: string;
+    /** En portrait mobile: fuerza una sola fila, sin wrap, cortando por overflow. */
+    singleRow?: boolean;
 };
 
 /** Géneros del item, cada uno navegable a su listado. */
-export function HeroGenres({ genres, navigate, fontSize, marginBottom, justifyContent }: GenresProps) {
+export function HeroGenres({ genres, navigate, fontSize, marginBottom, justifyContent, singleRow }: GenresProps) {
     const cleanList = cleanGenres(genres);
     return (
         <div style={{
             fontFamily: T.ui, fontSize, letterSpacing: 4, textTransform: 'uppercase',
             color: 'rgba(255,255,255,0.7)', marginBottom,
-            display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent,
+            display: 'flex', gap: 10,
+            flexWrap: singleRow ? 'nowrap' : 'wrap',
+            justifyContent,
+            // En modo una fila: ocultar lo que sobrepase el ancho disponible.
+            overflow: singleRow ? 'hidden' : undefined,
+            maxWidth: singleRow ? '100%' : undefined,
             transition: 'all 550ms cubic-bezier(0.25, 1, 0.5, 1)'
         }}>
             {cleanList.map((g, i) => (
-                <span key={g} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span key={g} style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: singleRow ? 0 : undefined }}>
                     <button
                         onClick={(e) => { e.stopPropagation(); navigate({ page: 'genre', genre: g }); }}
                         style={{
@@ -282,7 +299,7 @@ export function HeroTitle({
                 style={{
                     maxWidth: logoMaxWidth, maxHeight: logoMaxHeight,
                     width: 'auto', height: 'auto',
-                    filter: `drop-shadow(0 4px 60px ${logoShadow})`, 
+                    filter: `drop-shadow(0 4px 60px ${logoShadow})`,
                     objectFit: 'contain',
                     objectPosition: align === 'left' ? 'left center' : 'center',
                     transition: 'all 550ms cubic-bezier(0.25, 1, 0.5, 1)'

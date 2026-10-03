@@ -17,7 +17,7 @@ import { logger } from '../../shared/logger';
 import { canonicalTag, dropRedundant, MAX_TAGS_PER_ITEM, translateEnglishTag } from './vocabulary';
 const STRICT = !!process.env.AUTOTAG_STRICT;
 
-export type ParsedTags = {
+type ParsedTags = {
     /** itemId -> etiquetas canónicas del vocabulario. */
     tags: Map<string, string[]>;
     /** itemId -> etiquetas nuevas propuestas por el modelo. */

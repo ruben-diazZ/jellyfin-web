@@ -196,7 +196,7 @@ export function TweakSection({ label, children }: { label: string; children?: Re
     );
 }
 
-export function TweakRow({
+function TweakRow({
     label,
     value,
     children,

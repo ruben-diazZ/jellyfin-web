@@ -3,7 +3,7 @@
 
 import { ITEM_MUTATED_EVENT, type ItemMutatedDetail } from '../../../data/api/mutations';
 export const MUTATION_DEBOUNCE_MS = 250;
-export type MutationOnLoadOptions = {
+type MutationOnLoadOptions = {
     debounce?: boolean | number;
 };
 

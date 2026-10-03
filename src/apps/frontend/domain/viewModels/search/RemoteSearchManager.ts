@@ -62,7 +62,7 @@ export class RemoteSearchManager {
             return false;
         });
     };
-    
+
     startAutoSearch(querySignal: { value: string }) {
         this.stopEffect = effect(() => {
             this.schedule(parseQuery(querySignal.value).text);

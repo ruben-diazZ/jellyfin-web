@@ -18,13 +18,13 @@ import { useRef } from 'react';
 
 import globalize from 'lib/globalize';
 
-import { PROTO_DATA, type CarouselSlide } from '../../../domain/models';
+import { type CarouselSlide } from '../../../domain/models';
 import { T } from '../../theme/tokens';
-import { Ic } from '../../theme/icons';
 import { useLandscape, useShortViewport, useHeroBackdrop } from '../../theme/responsive';
-import { formatRemainingCompact } from '../../utils/format';
 import { Backdrop } from '../layout/Backdrop';
-import { TextButton, TEXT_BTN_TAP } from '../controls/buttons/TextButton';
+import { TextButton } from '../controls/buttons/TextButton';
+import { MoreButton } from '../controls/buttons/MoreButton';
+import { PlayBtn } from '../controls/buttons/PlayBtn';
 
 import { NAV_BOTTOM_VAR, NAV_LEFT_VAR } from '../nav/navMetrics';
 import { HeroGenres } from '../layout/DetailHero';
@@ -45,24 +45,26 @@ type Props = {
     contentOpacity?: number;
     /** Desplazamiento vertical durante la transición de scroll (Home). */
     contentTranslateY?: number;
-    /** Opacidad del indicador de scroll. */
-    scrollHintOpacity?: number;
     trailerSource?: TrailerSource | null;
     trailerState?: HeroTrailerState;
     isMuted?: boolean;
     isPaused?: boolean;
-    onToggleMute?: () => void;
     onError?: (err?: unknown) => void;
 };
 
 export function MobileHero({
     slides, idx, tablet, goSlide, onPlay, navigate,
-    contentOpacity, contentTranslateY, scrollHintOpacity,
+    contentOpacity, contentTranslateY,
     trailerSource, trailerState = 'idle', isMuted = true, isPaused = false,
-    onToggleMute, onError
+    onError
 }: Props) {
     const slide = slides[Math.min(idx, slides.length - 1)];
+    // Todos los hooks van antes del early-return de `!slide`: si `slides` pasa
+    // de vacío a lleno (la Home carga en diferido) el recuento de hooks no
+    // puede cambiar entre renders.
     const short = useShortViewport();
+    const landscape = useLandscape();
+    const useBackdrop = useHeroBackdrop();
 
     // Swipe horizontal para cambiar de slide.
     const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -82,7 +84,6 @@ export function MobileHero({
 
     if (!slide) return null;
 
-    const isContinue = slide.type === 'continue';
     // Las mismas tres navegaciones que el hero de escritorio: el logo lleva a
     // la ficha, la temporada a la suya y el episodio al que ibas.
     const goDetail = () => {
@@ -98,21 +99,13 @@ export function MobileHero({
         navigate({ page: 'episode', showId: slide.id, seasonN: slide.season, epN: slide.episode });
     };
 
-    // Solo las series traen T·E que enseñar, y solo ahí la línea navega.
-    const hasEpisode = isContinue && slide.season != null;
-    const plainMeta = isContinue ? globalize.translate('ContinueWatching') : String(slide.year);
-    const remaining = isContinue ? formatRemainingCompact(slide.remaining) : '';
+    const isContinue = slide.type === 'continue';
     const heroGenres = cleanGenres(slide.genres).slice(0, 3);
-    const showData = PROTO_DATA.shows[slide.id] || PROTO_DATA.movies[slide.id];
-    const ageRating = slide.officialRating ?? showData?.rating?.age;
-    const imdbRating = slide.communityRating ?? showData?.rating?.imdb;
 
     // El Backdrop alimenta la seed del dynamic color con lo que se ve, así
     // que el tema (y con él la píldora de navegación) toma el color de esta
     // misma imagen. Usamos el backdrop si estamos en horizontal o en un
     // dispositivo con una proporción más ancha (ej. iPad vertical).
-    const landscape = useLandscape();
-    const useBackdrop = useHeroBackdrop();
     const image = useBackdrop ? (slide.backdrop || slide.poster) : (slide.poster || slide.backdrop);
 
     const isTrailerActive = trailerState === 'transitioning' || trailerState === 'playing';
@@ -122,6 +115,9 @@ export function MobileHero({
     const gap = !landscape ? 12 : (short ? 8 : (tablet ? 18 : 14));
     const logoMax = !landscape ? 'min(17vh, 102px)' : (short ? 'min(24vh, 66px)' : (tablet ? 'min(17vh, 123px)' : 'min(14vh, 85px)'));
     const logoMaxWidth = !landscape ? (tablet ? 'min(55vw, 272px)' : 'min(72vw, 272px)') : (tablet ? 'min(60vw, 374px)' : 'min(66vw, 272px)');
+    // Hueco inferior de la píldora: solo cuando el hero ocupa el alto entero
+    // (apaisado), que es cuando la píldora flota sobre su borde.
+    const bottomNavPad = landscape ? `var(${NAV_BOTTOM_VAR}, 24px) + ` : '';
 
     return (
         <section
@@ -159,7 +155,6 @@ export function MobileHero({
                     source={trailerSource}
                     isMuted={isMuted}
                     isPaused={isPaused}
-                    onToggleMute={onToggleMute}
                     onError={onError ?? (() => {})}
                 />
             )}
@@ -184,11 +179,12 @@ export function MobileHero({
                 // píldora y a la izquierda el rail en tablet.
                 padding: `calc(${topPad}px + env(safe-area-inset-top, 0px))`
                     + ` calc(${side}px + env(safe-area-inset-right, 0px))`
-                    + ` calc(${landscape ? `var(${NAV_BOTTOM_VAR}, 24px) + ` : ''}${short ? -24 : (tablet ? 12 : -28)}px)`
+                    + ` calc(${bottomNavPad}${short ? -24 : (tablet ? 12 : -28)}px)`
                     + ` calc(${side}px + var(${NAV_LEFT_VAR}, 0px))`
             }}
             >
-                {/* key = id: crossfade sencillo al cambiar de slide. */}
+                {/* Contenido superior: géneros + logo/título. Se oculta cuando
+                    el trailer está activo para no tapar el vídeo. */}
                 <div
                     key={slide.id}
                     style={{
@@ -199,9 +195,13 @@ export function MobileHero({
                         maxWidth: '100%',
                         gap: !landscape ? 12 : (short ? 8 : (tablet ? 16 : 12)),
                         animation: 'jfp-fade-in 0.45s ease-out both',
-                        transform: isTrailerActive ? (tablet ? 'translateY(12px) scale(0.85)' : 'translateY(8px) scale(0.9)') : 'none',
-                        transition: 'transform 550ms cubic-bezier(0.25, 1, 0.5, 1)',
-                        willChange: 'transform'
+                        // Cuando el trailer está activo, se encoge y desvanece;
+                        // al cambiar de slide vuelve a su estado original.
+                        opacity: isTrailerActive ? 0 : 1,
+                        transform: isTrailerActive ? 'translateY(8px) scale(0.92)' : 'none',
+                        transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1), transform 550ms cubic-bezier(0.25, 1, 0.5, 1)',
+                        pointerEvents: isTrailerActive ? 'none' : 'auto',
+                        willChange: 'opacity, transform'
                     }}
                 >
                     {heroGenres.length > 0 && (
@@ -255,77 +255,84 @@ export function MobileHero({
                         )}
                     </TextButton>
 
+                    {/* T·E del capítulo que se está viendo. Era solo texto
+                        plano en táctil; ahora navega a la temporada y al
+                        episodio, igual que el hero de escritorio. */}
+                    {isContinue && slide.season != null && (
+                        <div style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            flexWrap: 'wrap', gap: 10,
+                            color: 'var(--md-sys-color-on-surface-variant, rgba(255,255,255,0.72))'
+                        }}>
+                            <TextButton onClick={goSeason} highlight>{`T${slide.season}`}</TextButton>
+                            {slide.episode != null && (
+                                <>
+                                    <span aria-hidden='true'>·</span>
+                                    <TextButton onClick={goEpisode} highlight>{`E${slide.episode}`}</TextButton>
+                                    {slide.episodeTitle && (
+                                        <span style={{ fontFamily: T.ui, fontSize: 15, opacity: 0.85 }}>
+                                            {slide.episodeTitle}
+                                        </span>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* Botón circular de reproducir + menú de opciones. El botón
+                    se vuelve semitransparente durante el trailer para no
+                    distraer; el menú desaparece completamente. */}
+                <div style={{
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '100%'
+                }}>
+                    {/* El PlayBtn mantiene su propia opacidad reducida durante
+                        el trailer para que se vea el vídeo de fondo. */}
                     <div style={{
-                        fontSize: '16px',
-                        color: 'var(--md-sys-color-on-surface-variant, rgba(255,255,255,0.7))',
-                        maxWidth: '100%',
-                        overflow: 'hidden',
-                        whiteSpace: 'nowrap',
-                        textOverflow: 'ellipsis'
-                    }}
-                    >
-                        {hasEpisode ? (
-                            <>
-                                <TextButton onClick={goSeason} style={TEXT_BTN_TAP}>
-                                    {`T${slide.season}`}
-                                </TextButton>
-                                {/* «E6 · Inicio de semestre» es UN solo botón:
-                                    el número y el nombre son la misma cosa y
-                                    llevan al mismo sitio; separarlos daría dos
-                                    dianas pequeñas en vez de una cómoda. */}
-                                {slide.episode != null ? (
-                                    <>
-                                        {' · '}
-                                        <TextButton onClick={goEpisode} style={TEXT_BTN_TAP}>
-                                            {`E${slide.episode}`}
-                                            {slide.episodeTitle ? ` · ${slide.episodeTitle}` : ''}
-                                        </TextButton>
-                                    </>
-                                ) : (slide.episodeTitle ? ` · ${slide.episodeTitle}` : '')}
-                            </>
-                        ) : (
-                            <>
-                                {plainMeta}
-                                {isContinue && slide.episodeTitle ? ` · ${slide.episodeTitle}` : ''}
-                                {ageRating ? (
-                                    <>
-                                        {' · '}
-                                        <span style={{
-                                            border: '1px solid rgba(255,255,255,0.35)',
-                                            padding: '1px 5px',
-                                            fontSize: 12,
-                                            borderRadius: 3,
-                                            fontWeight: 600,
-                                            lineHeight: 1
-                                        }}>
-                                            {ageRating}
-                                        </span>
-                                    </>
-                                ) : null}
-                                {imdbRating != null && imdbRating > 0 ? (
-                                    <>
-                                        {' · '}
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                            <Ic.Imdb /> {imdbRating.toFixed(1)}
-                                        </span>
-                                    </>
-                                ) : null}
-                            </>
-                        )}
-                        {remaining ? ` · ${remaining}` : ''}
+                        opacity: isTrailerActive ? 0.35 : 1,
+                        transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)'
+                    }}>
+                        <PlayBtn
+                            size={tablet ? 96 : 80}
+                            onClick={onPlay}
+                            progress={isContinue ? (slide as any).progress ?? null : null}
+                            label={globalize.translate(isContinue ? 'ContinueWatching' : 'Play')}
+                        />
+                    </div>
+                    {/* Menú de tres puntos: en absoluto a la derecha del PlayBtn
+                        para no desplazarlo del centro. Se oculta en el trailer. */}
+                    <div style={{
+                        position: 'absolute',
+                        left: `calc(50% + ${(tablet ? 96 : 80) / 2 + 16}px)`,
+                        opacity: isTrailerActive ? 0 : 1,
+                        pointerEvents: isTrailerActive ? 'none' : 'auto',
+                        transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)'
+                    }}>
+                        <MoreButton
+                            id={slide.id} size={18} type={slide.kind as any} itemTitle={slide.title}
+                            queueSubtitle={String(slide.year)}
+                            queuePoster={slide.poster}
+                        />
                     </div>
                 </div>
 
                 {/* Puntos del carrusel: último en la columna, nunca encima del
                     play (antes iban en absoluto y se pisaban en pantallas
-                    cortas). */}
+                    cortas). Se ocultan cuando el trailer está activo. */}
                 {slides.length > 1 && (
                     <div style={{
                         display: 'flex',
                         gap: 6,
                         alignItems: 'center',
                         justifyContent: 'center',
-                        marginBottom: !landscape ? -16 : 0
+                        marginBottom: !landscape ? -16 : 0,
+                        opacity: isTrailerActive ? 0 : 1,
+                        pointerEvents: isTrailerActive ? 'none' : 'auto',
+                        transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)'
                     }}
                     >
                         {slides.map((s, i) => (

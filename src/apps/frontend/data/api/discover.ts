@@ -83,7 +83,7 @@ export async function getSimilar(itemId: string): Promise<CatalogSlice> {
     const session = loadSession();
     if (!session?.userId) throw noSessionError();
     const data = await apiFetch<{ Items: JFTypedItem[] }>(
-        `/Items/${itemId}/Similar?userId=${session.userId}&limit=${SIMILAR_LIMIT}&Fields=${FIELDS_LIST}`
+        `/Items/${itemId}/Similar?userId=${session.userId}&limit=${SIMILAR_LIMIT}&includeItemTypes=Series,Movie&Fields=${FIELDS_LIST}`
     );
     return splitByType(data.Items ?? []);
 }

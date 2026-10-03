@@ -2,14 +2,13 @@ import { useState } from 'react';
 
 import globalize from 'lib/globalize';
 
-import { T } from '../../theme/tokens';
 import { Ic } from '../../theme/icons';
 import { loginVM, type DiscoveredServer } from '../../../domain/viewModels/LoginViewModel';
 import { useToast } from '../../components/toast/ToastProvider';
 import { JellyfinBrandHeader } from './JellyfinBrandHeader';
 import {
-    circleBaseStyle, circlesGridStyle, ghostBtnStyle, inputStyle, labelStyle,
-    pageContainerStyle, primaryBtnStyle, profileItemStyle, skeletonCircleStyle, titleStyle
+    circleBaseStyle, circlesGridStyle, ghostBtnStyle, inputStyle,
+    pageContainerStyle, primaryBtnStyle, skeletonCircleStyle, titleStyle
 } from './styles';
 
 const serverItemStyle: React.CSSProperties = {

@@ -10,12 +10,11 @@ import { isDeleted, itemGoneError } from './deleted';
 import { apiFetch, fetchUserItems, noSessionError } from './http';
 import { imageUrl } from './images';
 import {
-    extractMediaBadges,
+    directorsOf,
     firstImageUrl,
+    hasLocalTrailer,
     mapCommonFields,
-    summarizeAudio,
-    summarizeSubtitles,
-    summarizeVideo,
+    mapMediaSummary,
     watchedFraction
 } from './itemMapping';
 import { cachedList } from './listCache';
@@ -40,17 +39,10 @@ export function mapShow(item: JFItem): Show {
     const creatorList = creators.length > 0 ? creators : writers;
     const creator = [...new Set(creatorList)].filter(Boolean).join(', ');
 
-    const directors = [...new Set(
-        people
-            .filter((p) => p.Type === 'Director')
-            .map((p) => p.Name)
-            .filter(Boolean)
-    )].join(', ');
-
     return {
         ...mapCommonFields(item),
         creator,
-        directors,
+        directors: directorsOf(item),
         status: item.Status ?? '',
         defaultSeason: 1,
         cont: { seasonN: 1, epN: 1, progress: 0, remaining: '' },
@@ -59,15 +51,13 @@ export function mapShow(item: JFItem): Show {
         // sin leerlo aquí, una serie vista solo se sabía abriendo su ficha y
         // mirando episodio por episodio.
         watched: watchedFraction(item),
-        hasTrailer: item.LocalTrailerCount != null && item.LocalTrailerCount > 0,
+        hasTrailer: hasLocalTrailer(item),
         localTrailerCount: item.LocalTrailerCount
     };
 }
 
 function mapEpisode(item: JFItem): Episode {
     const watched = watchedFraction(item);
-    const source = item.MediaSources?.[0];
-    const streams = source?.MediaStreams ?? [];
     // Thumb (16:9, encuadre pensado para miniatura) > Primary del episodio >
     // backdrop de la serie como último recurso.
     const epImage = (maxWidth: number) => firstImageUrl([
@@ -92,11 +82,7 @@ function mapEpisode(item: JFItem): Episode {
         jfId: item.Id,
         director,
         writer,
-        video: summarizeVideo(streams),
-        audio: summarizeAudio(streams),
-        subtitles: summarizeSubtitles(streams),
-        container: source?.Container ?? item.Container,
-        mediaBadges: extractMediaBadges(streams)
+        ...mapMediaSummary(item)
     };
 }
 

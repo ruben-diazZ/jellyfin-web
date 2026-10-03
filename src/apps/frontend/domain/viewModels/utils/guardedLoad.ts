@@ -7,7 +7,7 @@ import { LoadGuard } from './loadGuard';
 export type GuardedBody = (isLatest: () => boolean) => Promise<void>;
 export type GuardedOnError = (error: Error) => boolean | void;
 
-export type GuardedLoadResult = {
+type GuardedLoadResult = {
     loads: LoadGuard;
     guarded: (body: GuardedBody, onError?: GuardedOnError) => Promise<void>;
 };

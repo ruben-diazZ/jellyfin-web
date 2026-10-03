@@ -104,7 +104,7 @@ function write(key: string, value: unknown, event?: string, ids?: readonly strin
 }
 
 /** Store de un conjunto de ids. */
-export type SetStore = {
+type SetStore = {
     has(id: string): boolean;
     all(): string[];
     /** Añade los que falten. Los ids vacíos se ignoran. */
@@ -124,7 +124,7 @@ export type SetStore = {
 };
 
 /** Store cuyos cambios se anuncian por un evento global del `window`. */
-export type NotifyingSetStore = SetStore & { readonly event: string };
+type NotifyingSetStore = SetStore & { readonly event: string };
 
 type SetStoreOptions = {
     key: string;
@@ -256,7 +256,7 @@ export function createSetStore(
 }
 
 /** Store de una lista ordenada de entradas. */
-export type ListStore<T> = {
+type ListStore<T> = {
     readonly event: string;
     all(): T[];
     /** Reemplaza la lista entera. Siempre notifica. */
@@ -308,7 +308,7 @@ export function createListStore<T>(options: {
 }
 
 /** Store clave-valor para estados estructurados persistidos en localStorage. */
-export type KVStore<T> = {
+type KVStore<T> = {
     readonly event?: string;
     get(): T;
     set(value: T): void;

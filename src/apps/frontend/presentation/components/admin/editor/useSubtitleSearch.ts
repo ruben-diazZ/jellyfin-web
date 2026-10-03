@@ -75,6 +75,10 @@ export function useSubtitleSearch({ itemId, onSubtitleUpdated }: UseSubtitleSear
         if (itemId) {
             void doSearch('spa', isPerfectMatch);
         }
+        // `doSearch` se recrea cada render y setea estado que provoca otro
+        // render: incluirlo en deps sería un bucle. La búsqueda inicial depende
+        // del item y del checkbox, no de la identidad de la función.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [itemId, isPerfectMatch]);
 
     const handleSelectLanguage = (code: string) => {

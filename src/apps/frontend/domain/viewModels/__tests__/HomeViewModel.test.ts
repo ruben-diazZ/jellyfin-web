@@ -249,6 +249,4 @@ describe('HomeViewModel', () => {
             expect(newSlide.jfEpisodeId).toBe('ep1_jfId');
         });
     });
-
-
 });

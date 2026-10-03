@@ -15,7 +15,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseTagResponse } from '../../src/apps/frontend/data/autotag/parseResponse';
+import { parseTagResponse, type ParsedTags } from '../../src/apps/frontend/data/autotag/parseResponse';
 import { addDynamicTags } from '../../src/apps/frontend/data/autotag/vocabulary';
 import { fetchLibrary, resolveUserId, type JellyfinConfig } from './jellyfin';
 import { buildSystemPrompt, buildUserPrompt, type PromptItem } from './prompt';
@@ -203,40 +203,38 @@ function chunk<T>(list: readonly T[], size: number): T[][] {
 
 type Totals = { tagged: number; empty: number; rejected: Set<string> };
 
-async function runBatch(
-    llm: Provider, system: string, batch: PromptItem[], out: OutFile, opts: Options, totals: Totals
-) {
-    // Pasar las tags promocionadas al prompt
-    const systemWithDynamic = system.replace('LISTA_DINAMICA_PLACEHOLDER', out.promotedTags.length > 0 ? `\nTambién puedes usar estas etiquetas añadidas dinámicamente:\n${out.promotedTags.map(t => `- ${t}`).join('\n')}\n` : '');
+const PROMOTION_THRESHOLD = 2;
 
-    const raw = await llm.complete(systemWithDynamic, buildUserPrompt(batch));
-    const result = parseTagResponse(raw, batch.map((b) => b.id));
+/**
+ * Promociona una etiqueta nueva cuando ya la han propuesto suficientes títulos:
+ * pasa al vocabulario de los siguientes lotes y se añade al item actual.
+ */
+function promoteNewTags(itemNewTags: string[], tags: string[], out: OutFile): void {
+    for (const newTag of itemNewTags) {
+        if (out.promotedTags.includes(newTag)) continue;
 
-    const PROMOTION_THRESHOLD = 2;
+        const newCount = (out.pendingTags[newTag] ?? 0) + 1;
+        if (newCount < PROMOTION_THRESHOLD) {
+            out.pendingTags[newTag] = newCount;
+            continue;
+        }
 
+        out.promotedTags.push(newTag);
+        delete out.pendingTags[newTag];
+        // Inyectar al entorno global del script para futuros lotes
+        addDynamicTags([newTag]);
+        // Incluirla en este mismo item si no estaba
+        if (!tags.includes(newTag)) tags.push(newTag);
+        console.log(`  ⭐ Nueva etiqueta promocionada: "${newTag}"`);
+    }
+}
+
+function applyBatchResult(
+    batch: PromptItem[], result: ParsedTags, out: OutFile, opts: Options, totals: Totals
+): void {
     for (const item of batch) {
         const tags = result.tags.get(item.id) ?? [];
-
-        // Procesar las etiquetas nuevas propuestas
-        const itemNewTags = result.newTags.get(item.id) ?? [];
-        for (const newTag of itemNewTags) {
-            if (out.promotedTags.includes(newTag)) continue;
-
-            const currentCount = out.pendingTags[newTag] ?? 0;
-            const newCount = currentCount + 1;
-
-            if (newCount >= PROMOTION_THRESHOLD) {
-                out.promotedTags.push(newTag);
-                delete out.pendingTags[newTag];
-                // Inyectar al entorno global del script para futuros lote
-                addDynamicTags([newTag]);
-                // Incluirla en este mismo item si no estaba
-                if (!tags.includes(newTag)) tags.push(newTag);
-                console.log(`  ⭐ Nueva etiqueta promocionada: "${newTag}"`);
-            } else {
-                out.pendingTags[newTag] = newCount;
-            }
-        }
+        promoteNewTags(result.newTags.get(item.id) ?? [], tags, out);
 
         // Se guarda también la lista vacía: es lo que marca el título como ya
         // visto para la próxima pasada.
@@ -247,6 +245,20 @@ async function runBatch(
             console.log(`  ${item.title} → ${tags.length ? tags.join(', ') : '(ninguna)'}`);
         }
     }
+}
+
+async function runBatch(
+    llm: Provider, system: string, batch: PromptItem[], out: OutFile, opts: Options, totals: Totals
+) {
+    // Pasar las tags promocionadas al prompt
+    const dynamicList = out.promotedTags.map((t) => `- ${t}`).join('\n');
+    const systemWithDynamic = system.replace('LISTA_DINAMICA_PLACEHOLDER',
+        out.promotedTags.length > 0 ? `\nTambién puedes usar estas etiquetas añadidas dinámicamente:\n${dynamicList}\n` : '');
+
+    const raw = await llm.complete(systemWithDynamic, buildUserPrompt(batch));
+    const result = parseTagResponse(raw, batch.map((b) => b.id));
+
+    applyBatchResult(batch, result, out, opts, totals);
     for (const tag of result.rejectedTags) totals.rejected.add(tag);
     return result.tags.size;
 }

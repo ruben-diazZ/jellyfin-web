@@ -28,16 +28,15 @@ import {
 } from 'utils/breakpoints';
 
 /** Tablet desde 600px (`sm` de la escala). */
-export const TABLET_MIN_WIDTH = FRONTEND_TABLET_MIN_WIDTH;
+const TABLET_MIN_WIDTH = FRONTEND_TABLET_MIN_WIDTH;
 /** Escritorio desde 1024px — excepción documentada en utils/breakpoints. */
-export const DESKTOP_MIN_WIDTH = FRONTEND_DESKTOP_MIN_WIDTH;
+const DESKTOP_MIN_WIDTH = FRONTEND_DESKTOP_MIN_WIDTH;
 
 type BaseLayout = 'mobile' | 'desktop' | 'tv';
 
 // Singleton: vive lo que la página, igual que layoutManager. Un único juego
 // de listeners atiende todas las rutas del frontend (incluida /video, que se
 // monta sin AppLayout).
-let started = false;
 let base: BaseLayout = 'desktop';
 let onResize: (() => void) | null = null;
 let bodyObserver: MutationObserver | null = null;
@@ -97,7 +96,6 @@ let resizeTimer: number | null = null;
 
 export function initAdaptiveLayout(): () => void {
     if (activeCount === 0) {
-        started = true;
         base = document.documentElement.classList.contains('layout-tv') ? 'tv' :
             document.documentElement.classList.contains('layout-mobile') ? 'mobile' :
                 'desktop';
@@ -114,17 +112,16 @@ export function initAdaptiveLayout(): () => void {
         bodyObserver = new MutationObserver(() => apply());
         bodyObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
-    
+
     activeCount++;
     apply();
-    
+
     return () => {
         activeCount--;
         if (activeCount === 0) {
             if (onResize) window.removeEventListener('resize', onResize);
             if (resizeTimer !== null) clearTimeout(resizeTimer);
             bodyObserver?.disconnect();
-            started = false;
         }
     };
 }
@@ -136,8 +133,13 @@ export function resetAdaptiveLayout(): void {
         window.removeEventListener('orientationchange', onResize);
     }
     bodyObserver?.disconnect();
-    started = false;
+    if (resizeTimer !== null) clearTimeout(resizeTimer);
+    // Sin esto, la siguiente `initAdaptiveLayout()` veía el contador a 1,
+    // no reinstalaba listeners ni recalculaba `base`, y los tests se
+    // encadenaban con el estado del anterior.
+    activeCount = 0;
     base = 'desktop';
+    resizeTimer = null;
     onResize = null;
     bodyObserver = null;
 }

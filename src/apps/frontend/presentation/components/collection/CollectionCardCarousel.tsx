@@ -20,7 +20,6 @@ type Props = {
     items: PlaylistItem[];
     listId?: string;
     navigate: Navigate;
-    onReorder?: (items: PlaylistItem[]) => void;
 };
 
 export function CollectionCardCarousel({ items, navigate, listId }: Props) {

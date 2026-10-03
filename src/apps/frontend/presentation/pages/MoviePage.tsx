@@ -1,4 +1,3 @@
-import { useEffect, useCallback } from 'react';
 import globalize from 'lib/globalize';
 
 import { formatDateLong, formatRemaining } from '../utils/format';
@@ -7,7 +6,7 @@ import type { Movie } from '../../domain/models';
 import {
     HeroFrame, HeroGenres, HeroMeta, HeroTitle, useHeroLayout, type HeroTweaks
 } from '../components/layout/DetailHero';
-import { HeroActionsRow, HeroPlayButton } from '../components/layout/HeroActions';
+import { HeroActionsRow, HeroFloatingPlay, HeroPlayButton } from '../components/layout/HeroActions';
 import {
     DetailBody, DetailColumns, DetailRow, DetailStatus, DetailTable, GenreLinks, SectionLabel
 } from '../components/layout/DetailSections';
@@ -22,25 +21,27 @@ import { DetailOverviewSection } from '../components/layout/DetailOverviewSectio
 import { Similar } from '../components/similar/Similar';
 import { LazySection } from '../components/layout/LazySection';
 import { RuntimeDisplay } from '../components/media/RuntimeDisplay';
-import { useLandscape, useResponsive, useShortViewport } from '../theme/responsive';
+import { useLandscape, useMobilePortrait, useResponsive, useShortViewport } from '../theme/responsive';
 import type { Navigate } from '../../app/router';
 import { getHeroGenres, getItemGenres } from '../../domain/genres';
 import { useMovieEntity } from '../hooks/useDetailEntity';
 import { movieKey } from '../../domain/stores';
 import { movieVM } from '../../domain/viewModels/MovieViewModel';
 import { ticksFromProgress } from '../../domain/player/format';
-import { useVmSignals } from '../../domain/bridge/useViewModel';
-import { heroTrailerVM } from '../../domain/viewModels/HeroTrailerViewModel';
-import { useHomeScrollTransition } from '../hooks/useHomeScrollTransition';
+import { useHeroTrailer } from '../hooks/useHeroTrailer';
 import { SagaSection } from '../components/collection/SagaSection';
 
 type PageProps = { movieId: string; navigate: Navigate; hero?: HeroTweaks };
 
 export function MoviePage({ movieId, navigate, hero }: PageProps) {
     const { item: movie, error } = useMovieEntity(movieId, navigate);
+    const isMobilePortrait = useMobilePortrait();
     if (!movie) return <DetailStatus error={error} />;
     return (
-        <DetailPageShell hero={<MovieHero movie={movie} navigate={navigate} hero={hero} />}>
+        <DetailPageShell
+            hero={<MovieHero movie={movie} navigate={navigate} hero={hero} />}
+            style={{ background: isMobilePortrait ? '#000' : undefined }}
+        >
             <MovieDetail movie={movie} navigate={navigate} />
         </DetailPageShell>
     );
@@ -65,11 +66,13 @@ function MovieHero({
     const r = useResponsive();
     const short = useShortViewport();
     const landscape = useLandscape();
+    // En vertical siempre el formato de móvil, aunque el ancho sea de escritorio.
+    const isMobilePortrait = useMobilePortrait();
     const { play, prewarm } = usePlayer();
     // Mismo criterio que la ficha de serie: en vertical el póster llena la
     // pantalla sin recortar; tumbado manda el backdrop.
     const portraitPhone = !landscape;
-    const heroImage = portraitPhone ? (movie.poster || movie.backdrop || '') : (movie.backdrop || '');
+    const heroImage = isMobilePortrait ? (movie.poster || movie.backdrop || '') : (movie.backdrop || '');
     const startPlay = () => {
         play({
             itemId: movie.id,
@@ -77,29 +80,26 @@ function MovieHero({
             startTicks: inProgress ? ticksFromProgress(runtimeMin, progress) : undefined
         });
     };
+    const playButton = (
+        <HeroPlayButton
+            onClick={startPlay}
+            onHover={() => prewarm(movie.id)}
+            complete={watched}
+            progress={inProgress ? progress : 0}
+            label={(hover) => (
+                inProgress ? (hover ? remaining : globalize.translate('ContinueWatching')) :
+                    watched ? globalize.translate(hover ? 'WatchAgain' : 'Watched') :
+                        globalize.translate('Play')
+            )}
+        />
+    );
 
-    useVmSignals(heroTrailerVM, (vm) => [vm.state, vm.trailerSource, vm.isMuted, vm.isPaused]);
-    const trailerState = heroTrailerVM.state.value;
-    const isTrailerActive = trailerState === 'playing' || trailerState === 'transitioning';
-    
-    useEffect(() => {
-        heroTrailerVM.onSlideChanged({ 
-            id: movie.id, 
-            hasTrailer: movie.hasTrailer, 
-            localTrailerCount: movie.localTrailerCount 
-        });
-        return () => {
-            heroTrailerVM.reset();
-        };
-    }, [movie.id, movie.hasTrailer, movie.localTrailerCount]);
-
-    const trans = useHomeScrollTransition();
-    useEffect(() => {
-        heroTrailerVM.onHeroOffscreen(trans.progress > 0);
-    }, [trans.progress]);
-
-    const onToggleMute = useCallback(() => heroTrailerVM.toggleMute(), []);
-    const onTrailerError = useCallback(() => heroTrailerVM.onError(), []);
+    const trailer = useHeroTrailer({
+        id: movie.id,
+        hasTrailer: movie.hasTrailer,
+        localTrailerCount: movie.localTrailerCount
+    });
+    const isTrailerActive = trailer.isActive;
 
     // Menú contextual sobre el hero: el mismo que el MoreButton visible, pero
     // se invoca con clic derecho sin tocar el botón.
@@ -112,17 +112,16 @@ function MovieHero({
     });
     return (
         <HeroFrame
-            pos={isTrailerActive ? 'Esquina' : undefined}
+            pos={isTrailerActive ? (isMobilePortrait ? 'Inferior' : 'Esquina') : undefined}
             hero={hero}
             backdrop={heroImage}
             backdrops={portraitPhone ? undefined : movie.backdrops}
             onContextMenu={ctx.onContextMenu}
-            trailerSource={heroTrailerVM.trailerSource.value}
-            trailerState={heroTrailerVM.state.value}
-            isMuted={heroTrailerVM.isMuted.value}
-            isPaused={heroTrailerVM.isPaused.value}
-            onToggleMute={onToggleMute}
-            onError={onTrailerError}
+            trailerSource={trailer.source}
+            trailerState={trailer.state}
+            isMuted={trailer.isMuted}
+            isPaused={trailer.isPaused}
+            onError={trailer.onError}
             nav={
                 <Nav
                     navigate={navigate}
@@ -135,7 +134,15 @@ function MovieHero({
                     actionData={{ type: 'movie', movie }}
                 />
             }
-            footer={<ScrollHint label={globalize.translate('HeaderDetails')} />}
+            // el 65%, scrim agresivo. Mismo patrón que EpisodePage.
+            // Si el trailer está activo en portrait, se encoge a 16:9 (56.25vw) para que suba el contenido.
+            // Los 12px de más dejan el botón de play (anclado abajo) un poco por debajo
+            // del vídeo; el backdrop se queda en 56.25vw, así que el vídeo no cambia.
+            height={isMobilePortrait ? (isTrailerActive ? 'calc(56.25vw + 12px)' : 'calc(var(--jfp-viewport-h, 100vh) * 70 / 100)') : undefined}
+            backdropHeight={isMobilePortrait ? (isTrailerActive ? '56.25vw' : 'calc(var(--jfp-viewport-h, 100vh) * 0.65)') : undefined}
+            scrim={isMobilePortrait ? 1 : undefined}
+            pad={isMobilePortrait ? '0 24px 0' : undefined}
+            footer={isMobilePortrait ? null : <ScrollHint label={globalize.translate('HeaderDetails')} />}
         >
             {/* La ficha de película centra su bloque de texto dentro de la
                 colocación general del hero; la de serie lo alinea a la izquierda. */}
@@ -143,8 +150,11 @@ function MovieHero({
                 display: 'flex', flexDirection: 'column',
                 alignItems: isTrailerActive ? 'flex-start' : 'center',
                 textAlign: isTrailerActive ? 'left' : 'center',
-                transition: 'all 550ms cubic-bezier(0.25, 1, 0.5, 1)',
-                willChange: 'align-items, text-align, transform'
+                opacity: (isMobilePortrait && isTrailerActive) ? 0 : 1,
+                transform: (isMobilePortrait && isTrailerActive) ? 'translateY(8px) scale(0.92)' : 'none',
+                pointerEvents: (isMobilePortrait && isTrailerActive) ? 'none' : 'auto',
+                transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1), transform 550ms cubic-bezier(0.25, 1, 0.5, 1)',
+                willChange: 'align-items, text-align, transform, opacity'
             }}>
                 {!minimal && (
                     <HeroGenres
@@ -153,6 +163,8 @@ function MovieHero({
                         fontSize={r.touch ? 10 : 12}
                         marginBottom={short ? 8 : r.touch ? 16 : 26}
                         justifyContent={isTrailerActive ? 'flex-start' : 'center'}
+                        // En portrait: géneros en una sola fila, nunca wrap.
+                        singleRow={isMobilePortrait}
                     />
                 )}
 
@@ -189,9 +201,6 @@ function MovieHero({
                     center={!isTrailerActive}
                     myList={<MyListButton itemId={movie.id} itemTitle={movie.title} />}
                     more={
-                        // id real del server: descarga/metadata/imágenes lo
-                        // necesitan; el prefijo movie- es solo de los stores
-                        // locales y lo aplica MoreButton internamente.
                         <MoreButton
                             id={movie.id} size={18} type='movie' itemTitle={movie.title}
                             queueSubtitle={String(movie.year)}
@@ -199,22 +208,14 @@ function MovieHero({
                         />
                     }
                 >
-                    <HeroPlayButton
-                        onClick={startPlay}
-                        onHover={() => prewarm(movie.id)}
-                        complete={watched}
-                        progress={inProgress ? progress : 0}
-                        // Con el ratón encima el botón dice qué va a pasar al
-                        // pulsarlo: los minutos que quedan, o «ver de nuevo» si
-                        // ya está visto.
-                        label={(hover) => (
-                            inProgress ? (hover ? remaining : globalize.translate('ContinueWatching')) :
-                                watched ? globalize.translate(hover ? 'WatchAgain' : 'Watched') :
-                                    globalize.translate('Play')
-                        )}
-                    />
+                    {playButton}
                 </HeroActionsRow>
             </div>
+
+            <HeroFloatingPlay visible={isMobilePortrait && isTrailerActive}>
+                {playButton}
+            </HeroFloatingPlay>
+
             {ctx.menu}
         </HeroFrame>
     );

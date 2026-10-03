@@ -11,6 +11,15 @@ import { MobileHero } from '../MobileHero';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
+// MoreButton arrastra useItemActions → usePlayer/useToast. Se sustituyen por
+// dobles para no montar el router ni el reproductor solo por el menú.
+vi.mock('../../player/PlayerProvider', () => ({
+    usePlayer: () => ({ play: vi.fn(), prewarm: vi.fn() })
+}));
+vi.mock('../../toast/ToastProvider', () => ({
+    useToast: () => vi.fn()
+}));
+
 // El sync remoto del tema arrastra la cadena legacy al entorno de test.
 vi.mock('../../../../data/api/theme', () => ({
     getServerThemePrefs: () => Promise.resolve(null),
@@ -28,6 +37,20 @@ function slide(over: Partial<CarouselSlide> = {}): CarouselSlide {
 }
 
 const SLIDES = [slide(), slide({ id: 'demon', title: 'Demon Slayer' })];
+
+/** matchMedia de mentira: solo casa la orientación apaisada. */
+function stubLandscape(matches: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: matches && query.includes('landscape'),
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false
+    }));
+}
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -76,18 +99,22 @@ describe('MobileHero', () => {
         host = null;
         document.documentElement.className = '';
         document.getElementById('jfp-m3-tokens')?.remove();
+        vi.unstubAllGlobals();
     });
 
-    it('ocupa el alto completo del viewport', () => {
+    it('ocupa el alto completo del contenedor', () => {
         render(false);
         const section = host?.querySelector('section');
-        expect(section?.style.height).toBe('var(--jfp-viewport-h, 100vh)');
+        // La altura la fija el contenedor de HomePage (55% en vertical, 100%
+        // en apaisado); el hero solo la llena.
+        expect(section?.style.height).toBe('100%');
     });
 
     it('respeta el orden título → dato → play → puntos, todo en flujo', () => {
         render(false);
         const title = host?.querySelector('h1');
-        const play = host?.querySelector('button[aria-label="Play"]');
+        // Un slide en curso se reproduce con «Continue watching», no «Play».
+        const play = host?.querySelector('button[aria-label="Continue watching"]');
         const dot = host?.querySelector('button[aria-label="Slide 2"]');
         expect(title).not.toBeNull();
         expect(play).not.toBeNull();
@@ -95,32 +122,56 @@ describe('MobileHero', () => {
         expect(precede(title as Element, play as Element)).toBe(true);
         expect(precede(play as Element, dot as Element)).toBe(true);
 
-        // Nada del bloque va en absoluto: si se solapaban era por eso.
-        const column = (play as HTMLElement).closest('div[style*="flex-direction: column"]');
-        expect((column as HTMLElement).style.position).toBe('');
-        expect(((dot as HTMLElement).parentElement as HTMLElement).style.position).toBe('');
+        // Nada del bloque se posiciona en absoluto: si se solapaban era por
+        // eso. El contenedor exterior es a sangre (absolute inset 0), pero
+        // dentro todo va en la columna en flujo.
+        expect(((play as HTMLElement).parentElement as HTMLElement).style.position).not.toBe('absolute');
+        expect(((dot as HTMLElement).parentElement as HTMLElement).style.position).not.toBe('absolute');
     });
 
-    it('deja hueco para la píldora de navegación bajo el contenido', () => {
+    it('reserva el alto de la píldora cuando el hero ocupa todo el alto (apaisado)', () => {
+        stubLandscape(true);
         render(false);
         const content = host?.querySelector('section > div:last-of-type') as HTMLElement;
         expect(content.style.padding).toContain('--jfp-nav-bottom');
     });
 
-    it('móvil usa el póster y tablet el backdrop', () => {
+    it('en vertical usa el póster y en apaisado el backdrop', () => {
         render(false);
         expect(host?.innerHTML).toContain('poster.jpg');
 
         act(() => { root?.unmount(); });
         host?.remove();
-        document.documentElement.className = 'layout-mobile layout-tablet';
-        render(true);
+        document.documentElement.className = 'layout-mobile';
+        stubLandscape(true);
+        render(false);
         expect(host?.innerHTML).toContain('backdrop.jpg');
     });
 
     it('sin slides no pinta nada', () => {
         render(false, []);
         expect(host?.querySelector('section')).toBeNull();
+    });
+
+    it('pasa de sin slides a con slides sin cambiar el número de hooks', () => {
+        render(false, []);
+        expect(host?.querySelector('section')).toBeNull();
+
+        // Mismo root: la Home rellena los slides en diferido. Antes los hooks
+        // de layout se llamaban solo cuando había slide, así que este segundo
+        // render ejecutaba más hooks que el primero y React reventaba.
+        act(() => {
+            root?.render(
+                <MobileThemeProvider>
+                    <MobileHero
+                        slides={SLIDES} idx={0} tablet={false}
+                        goSlide={() => undefined} onPlay={() => undefined}
+                        navigate={() => undefined}
+                    />
+                </MobileThemeProvider>
+            );
+        });
+        expect(host?.textContent).toContain('The Batman');
     });
 
     // Las tres navegaciones que solo existían en el hero de escritorio: en
@@ -161,10 +212,10 @@ describe('MobileHero', () => {
         render(false, [slide({ type: 'new', kind: 'movie', year: 2025 })]);
         const labels = [...(host?.querySelectorAll('button') ?? [])]
             .map((b) => b.getAttribute('aria-label'));
-        // Solo el título y el play: nada que navegar en una novedad.
+        // Título, play y el menú de opciones: nada que navegar en una novedad.
         // El aria-label del play ahora pasa por globalize; el setup de test
         // carga el diccionario en-US, así que es 'Play' (no 'Reproducir').
-        expect(labels).toEqual(['The Batman', 'Play']);
+        expect(labels).toEqual(['The Batman', 'Play', 'More']);
     });
 
     it('aplica opacidad y traslación de contenido durante la transición de scroll', () => {
@@ -189,18 +240,6 @@ describe('MobileHero', () => {
         const content = host?.querySelector('section > div:last-of-type') as HTMLElement;
         expect(content.style.opacity).toBe('0.4');
         expect(content.style.transform).toBe('translateY(-20px)');
-    });
-
-    it('renderiza el indicador de scroll en flujo sin solapamiento', () => {
-        render(false);
-        const play = host?.querySelector('button[aria-label="Play"]');
-        const dot = host?.querySelector('button[aria-label="Slide 2"]');
-        const hint = host?.querySelector('div[style*="text-transform: uppercase"]');
-        expect(hint).not.toBeNull();
-        expect(play).not.toBeNull();
-        expect(dot).not.toBeNull();
-        expect(precede(dot as Element, hint as Element)).toBe(true);
-        expect((hint as HTMLElement).style.position).toBe('relative');
     });
 
     it('muestra las categorías encima del logo cuando el slide tiene géneros', () => {

@@ -11,7 +11,7 @@ import { FIELDS_LIST, type JFItem } from './types';
 
 /** Los títulos más vistos del usuario. Cacheada igual que los listados; ver `listCache`. */
 export function getMostPlayed(limit = 12): Promise<CatalogItem[]> {
-    return cachedList('played', () => fetchMostPlayed(limit), emitListsRefreshed);
+    return cachedList(`played:${limit}`, () => fetchMostPlayed(limit), emitListsRefreshed);
 }
 
 async function fetchMostPlayed(limit: number): Promise<CatalogItem[]> {

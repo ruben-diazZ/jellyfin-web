@@ -18,14 +18,6 @@ const RESET: CSSProperties = {
     cursor: 'pointer'
 };
 
-/**
- * Relleno que agranda la diana sin mover nada de sitio: el margen negativo
- * devuelve lo que el relleno horizontal había añadido, así la línea de
- * metadatos se sigue leyendo con los mismos espacios que cuando era texto
- * plano. En táctil el texto mide 14 px y sin esto no hay dónde dar.
- */
-export const TEXT_BTN_TAP: CSSProperties = { padding: '7px 3px', margin: '0 -3px' };
-
 type Props = {
     onClick: () => void;
     children: ReactNode;

@@ -21,7 +21,6 @@ export const HeroCarousel = React.memo(function HeroCarouselBase({
     trailerState,
     isMuted,
     isPaused,
-    onToggleMute,
     onError
 }: {
     slides: CarouselSlide[];
@@ -36,7 +35,6 @@ export const HeroCarousel = React.memo(function HeroCarouselBase({
     trailerState: HeroTrailerState;
     isMuted: boolean;
     isPaused: boolean;
-    onToggleMute: () => void;
     onError: () => void;
 }) {
     const slideCount = slides.length;
@@ -151,7 +149,6 @@ export const HeroCarousel = React.memo(function HeroCarouselBase({
                         trailerState={i === idx ? trailerState : 'idle'}
                         isMuted={isMuted}
                         isPaused={isPaused}
-                        onToggleMute={onToggleMute}
                         onError={onError}
                     />
                 ))}

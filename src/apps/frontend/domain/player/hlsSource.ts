@@ -60,7 +60,7 @@ const HLS_CONFIG = {
     fragLoadPolicy: patience(20_000, 40_000, 6)
 };
 
-export type HlsAttachResult =
+type HlsAttachResult =
     /** Enganchado: el caller debe destruir esta instancia al cerrar. */
     | { status: 'attached'; hls: Hls }
     /** Ni nativo ni MSE: no hay forma de reproducir esto aquí. */

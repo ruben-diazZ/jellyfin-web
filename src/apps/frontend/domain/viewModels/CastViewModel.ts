@@ -16,7 +16,7 @@ import {
 } from '../../data/cast/castSender';
 import { logger } from '../logger';
 
-export type CastState = 'unavailable' | 'disconnected' | 'connecting' | 'connected';
+type CastState = 'unavailable' | 'disconnected' | 'connecting' | 'connected';
 
 /** Comandos del protocolo del receptor que usamos. */
 type CastCommand = 'PlayNow' | 'Unpause' | 'Pause' | 'Stop' | 'Seek';

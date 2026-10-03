@@ -26,3 +26,26 @@ export function useSelectionMode(item: SelectableItem, navigate: () => void) {
         onClick
     }), [selecting, selected, onClick]);
 }
+
+/**
+ * Selección desde un menú contextual: `isSelected` para pintar el check y
+ * `select` para alternar. Si el item no es seleccionable no hace nada; con un
+ * `onSelect` externo delega en él (así la tarjeta que abre el menú decide).
+ * Compartido por `useItemActions` y `ListCardMenu`, que lo tenían duplicado.
+ */
+export function useSelectionToggle(item?: SelectableItem, onSelect?: () => void) {
+    const isSelected = useSignalSelector(selectionVM.selectedIds, (ids) => (item ? ids.has(item.id) : false));
+
+    const select = useCallback(() => {
+        if (!item) return;
+        if (onSelect) {
+            onSelect();
+        } else if (!selectionVM.selecting.value) {
+            selectionVM.start(item);
+        } else {
+            selectionVM.toggle(item);
+        }
+    }, [item, onSelect]);
+
+    return { isSelected, select };
+}

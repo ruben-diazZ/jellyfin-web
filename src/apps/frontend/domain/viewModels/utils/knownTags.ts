@@ -16,7 +16,7 @@
 import { getItemTags, normalizeTagForSearch, type TaggableItem } from '../../tags';
 
 /** Items etiquetables de un catálogo cargado. */
-export type TagSource = () => readonly TaggableItem[];
+type TagSource = () => readonly TaggableItem[];
 
 const sources = new Set<TagSource>();
 

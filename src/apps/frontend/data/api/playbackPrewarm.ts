@@ -21,7 +21,7 @@ import { loadSession } from '../session/session';
 import { getPlaybackDecision } from './playback';
 import { getPlaybackContext, preferredTrackIndices } from './playbackContext';
 
-export type PrewarmOptions = {
+type PrewarmOptions = {
     /**
      * Además de negociar, pedir el manifiesto HLS. Es lo que pone a ffmpeg a
      * trabajar, así que se reserva para cuando la reproducción es segura (el

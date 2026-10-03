@@ -12,7 +12,7 @@ const listeners = new WeakMap<Element, (visible: boolean) => void>();
  * Devuelve un IntersectionObserver compartido para el rootMargin indicado.
  * Se crea una sola vez por rootMargin.
  */
-export function getSharedObserver(rootMargin: string): IntersectionObserver {
+function getSharedObserver(rootMargin: string): IntersectionObserver {
     let io = observers.get(rootMargin);
     if (!io) {
         io = new IntersectionObserver(

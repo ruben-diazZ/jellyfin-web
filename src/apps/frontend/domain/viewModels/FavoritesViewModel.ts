@@ -12,8 +12,8 @@ import type { Episode, Movie, Season, Show } from '../../data/models';
 import { CatalogViewModel } from './CatalogViewModel';
 import { logger } from '../../shared/logger';
 
-export type FavSeason = { show: Show; season: Season };
-export type FavEpisode = { show: Show; season: Season; episode: Episode };
+type FavSeason = { show: Show; season: Season };
+type FavEpisode = { show: Show; season: Season; episode: Episode };
 
 export class FavoritesViewModel extends CatalogViewModel {
     seasons = signal<FavSeason[]>([]);

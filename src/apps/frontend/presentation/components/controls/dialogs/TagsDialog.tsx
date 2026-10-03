@@ -1,6 +1,6 @@
 import globalize from 'lib/globalize';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useToast } from '../../toast/ToastProvider';
 import { getItemRaw, setItemTags } from '../../../../domain/api';
 import { Dialog, DialogFooter, DialogHeader, DialogInputRow } from './Dialog';

@@ -6,7 +6,7 @@ import type { Signal } from '@preact/signals-core';
 import { logger } from '../logger';
 import { clamp } from '../../shared/math';
 
-export interface PlayerEventHost {
+interface PlayerEventHost {
     duration: Signal<number>;
     volume: Signal<number>;
     muted: Signal<boolean>;

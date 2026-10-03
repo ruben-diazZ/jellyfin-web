@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useToast } from '../components/toast/ToastProvider';
 
-export type AsyncToastOptions<T> = {
+type AsyncToastOptions<T> = {
     successMessage?: string | ((result: T) => string);
     errorMessage?: string | ((error: Error) => string);
     onSuccess?: (result: T) => void;

@@ -4,7 +4,7 @@
 
 import { currentMobileLayout } from './layoutMode';
 
-export type HapticPattern = 'tick' | 'select' | 'success' | 'warn';
+type HapticPattern = 'tick' | 'select' | 'success' | 'warn';
 
 // Patrones (ms). Cortos: los pensados para tacto discreto, no para molestar.
 const PATTERNS: Record<HapticPattern, number | number[]> = {
