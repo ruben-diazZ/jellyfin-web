@@ -7,58 +7,86 @@ import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
 import type { TrailerSource } from '../../data/api/trailers';
 export type { TrailerSource };
+import {
+    getTrailerPrefs, setTrailerPrefs, TRAILER_PREFS_EVENT, type TrailerPrefs
+} from '../../data/stores/trailerPrefs';
 import { logger } from '../../shared/logger';
 
 export type HeroTrailerState = 'idle' | 'transitioning' | 'playing';
 
-const DEFAULT_TRAILER_DELAY_MS = 7000;
 const DEFAULT_TRANSITION_DURATION_MS = 550;
+
+type SlideTarget = { id: string; hasTrailer?: boolean; localTrailerCount?: number };
 
 export class HeroTrailerViewModel {
     readonly state = signal<HeroTrailerState>('idle');
     readonly trailerSource = signal<TrailerSource | null>(null);
     // Los trailers arrancan silenciados: el navegador bloquea el autoplay con
     // sonido y, aunque no lo hiciera, no se debe sonar sin que el usuario lo
-    // pida. Solo se desilencia si su cuenta lo tiene pedido.
+    // pida. Solo se desilencia si lo tiene pedido en los ajustes.
     readonly isMuted = signal<boolean>(true);
     readonly isPaused = signal<boolean>(false);
     readonly hasTrailer = signal<boolean>(false);
     readonly activeSlideId = signal<string | null>(null);
+    /** Ajuste del usuario: si está apagado no se reproduce ningún tráiler. */
+    readonly autoplayEnabled = signal<boolean>(true);
+    /** Ajuste del usuario: sonido de los tráilers. */
+    readonly trailerAudioEnabled = signal<boolean>(true);
 
-    private delayMs: number;
     private transitionDurationMs: number;
 
-    private countdownTimer: ReturnType<typeof setTimeout> | null = null;
     private transitionTimer: ReturnType<typeof setTimeout> | null = null;
     private currentResolutionId: string | null = null;
-    private timerFired = false;
-    private disposed = false;
+    private currentSlide: SlideTarget | null = null;
 
-    private playTrailerAudio = true;
+    // La pausa tiene dos motivos independientes: el hero fuera de pantalla y el
+    // usuario pulsando el vídeo. Se combinan para no pisarse.
+    private offscreen = false;
+    private userPaused = false;
+    // Pulsó el hero mientras aún se resolvía la fuente: arrancamos al tenerla.
+    private manualStartRequested = false;
+
+    private readonly onPrefsChanged = (e: Event) => {
+        const detail = (e as CustomEvent<TrailerPrefs>).detail;
+        this.applyPreferences(detail ?? getTrailerPrefs());
+    };
 
     constructor(
         private api: ApiService,
-        options: { delayMs?: number; transitionDurationMs?: number } = {}
+        options: { transitionDurationMs?: number } = {}
     ) {
-        this.delayMs = options.delayMs ?? DEFAULT_TRAILER_DELAY_MS;
         this.transitionDurationMs = options.transitionDurationMs ?? DEFAULT_TRANSITION_DURATION_MS;
 
-        // Cargar configuración de audio de los trailers. En un método aparte y
-        // con try/catch: `api.users` puede faltar (arranque parcial, dobles de
-        // test) y el constructor no debe reventar por una preferencia opcional.
-        // eslint-disable-next-line sonarjs/no-async-constructor -- fire-and-forget a propósito
-        void this.loadAudioPreference();
+        // Sincrónico a propósito: los ajustes se leen de localStorage y el
+        // ViewModel ya nace con ellos. `isMuted` no se toca hasta que hay un
+        // slide, así que un tráiler nunca empieza sonando por sorpresa.
+        const prefs = getTrailerPrefs();
+        this.autoplayEnabled.value = prefs.autoplay;
+        this.trailerAudioEnabled.value = prefs.audio;
+
+        if (typeof window !== 'undefined') {
+            window.addEventListener(TRAILER_PREFS_EVENT, this.onPrefsChanged);
+        }
     }
 
-    private async loadAudioPreference(): Promise<void> {
-        try {
-            const user = await this.api.users.getCurrentUser();
-            if (this.disposed) return;
-            this.playTrailerAudio = user.config.PlayTrailerAudio !== false;
-            // actualizamos isMuted por defecto
-            this.isMuted.value = !this.playTrailerAudio;
-        } catch (e) {
-            logger.debug('[HeroTrailerVM] sin preferencia de audio de trailers', e);
+    /** Aplica un cambio de ajustes en caliente (sin recargar). */
+    private applyPreferences(prefs: TrailerPrefs): void {
+        const wasAutoplayEnabled = this.autoplayEnabled.value;
+        this.autoplayEnabled.value = prefs.autoplay;
+        this.trailerAudioEnabled.value = prefs.audio;
+        this.isMuted.value = !prefs.audio;
+
+        if (!prefs.autoplay) {
+            // Apagar el ajuste mientras corre un tráiler debe devolver la
+            // imagen fija ya, no esperar al siguiente slide.
+            this.currentResolutionId = null;
+            this.reset();
+            this.trailerSource.value = null;
+            this.hasTrailer.value = false;
+        } else if (!wasAutoplayEnabled && this.currentSlide) {
+            // Si se acaba de activar, el slide actual puede no haber programado
+            // nada: se vuelve a arrancar su ciclo desde cero.
+            this.onSlideChanged(this.currentSlide);
         }
     }
 
@@ -67,13 +95,17 @@ export class HeroTrailerViewModel {
      * Cancela temporizadores previos, reinicia el estado a 'idle' e inicia
      * la precarga diferida y el temporizador si el contenido tiene trailer.
      */
-    onSlideChanged(slide: { id: string; hasTrailer?: boolean; localTrailerCount?: number } | undefined): void {
+    onSlideChanged(slide: SlideTarget | undefined): void {
         this.clearTimers();
         this.state.value = 'idle';
-        this.timerFired = false;
+        this.manualStartRequested = false;
+        this.userPaused = false;
+        this.syncPaused();
+        this.currentSlide = slide ?? null;
 
-        // Restaurar estado de silencio por defecto al cambiar de slide
-        this.isMuted.value = !this.playTrailerAudio;
+        // Siempre muteado al arrancar: el navegador bloquea autoplay con sonido
+        // y el usuario no espera ruido al cambiar de slide.
+        this.isMuted.value = true;
 
         if (!slide?.id) {
             this.activeSlideId.value = null;
@@ -87,6 +119,13 @@ export class HeroTrailerViewModel {
         this.activeSlideId.value = slideId;
         this.currentResolutionId = slideId;
 
+        // Con los tráilers desactivados no se resuelve ni se precarga nada.
+        if (!this.autoplayEnabled.value) {
+            this.hasTrailer.value = false;
+            this.trailerSource.value = null;
+            return;
+        }
+
         // Comprobamos si tiene trailer local declarado o potencial
         const declaredTrailer = slide.hasTrailer
             || (slide.localTrailerCount != null && slide.localTrailerCount > 0);
@@ -98,20 +137,20 @@ export class HeroTrailerViewModel {
             return;
         }
 
-        // 1. Precarga lazy: resolvemos la fuente de forma diferida en paralelo al temporizador
+        // Precarga lazy: resolvemos la fuente en background para tenerla lista
+        // cuando el usuario pulse. No hay autoplay: el tráiler solo arranca
+        // si el usuario toca el hero.
         void this.api.trailers.resolveTrailerSource({
             id: slideId,
             localTrailerCount: slide.localTrailerCount
         }).then((source) => {
-            // Descartamos si el usuario ya cambió a otro slide mientras se resolvía
             if (this.currentResolutionId !== slideId) return;
 
             if (source) {
                 this.trailerSource.value = source;
                 this.hasTrailer.value = true;
-                // Si el temporizador de 7s ya había vencido mientras se resolvía la fuente,
-                // disparamos la transición de inmediato.
-                if (this.timerFired && this.state.value === 'idle') {
+                // Si el usuario pulsó mientras se resolvía la fuente, arrancamos ahora.
+                if (this.manualStartRequested && this.state.value === 'idle') {
                     this.startTransition();
                 }
             } else {
@@ -125,20 +164,11 @@ export class HeroTrailerViewModel {
                 this.trailerSource.value = null;
             }
         });
-
-        // 2. Temporizador de inactividad de 7 segundos
-        this.countdownTimer = setTimeout(() => {
-            if (this.currentResolutionId !== slideId) return;
-            this.timerFired = true;
-
-            // Si la fuente ya está disponible, arrancamos la transición
-            if (this.trailerSource.value) {
-                this.startTransition();
-            }
-        }, this.delayMs);
     }
 
     private startTransition(): void {
+        if (!this.autoplayEnabled.value) return;
+        this.manualStartRequested = false;
         this.state.value = 'transitioning';
         if (this.transitionTimer) clearTimeout(this.transitionTimer);
 
@@ -154,7 +184,34 @@ export class HeroTrailerViewModel {
      * Permite ahorrar CPU y batería cuando el usuario hace scroll hacia la biblioteca.
      */
     onHeroOffscreen(isOffscreen: boolean): void {
-        this.isPaused.value = isOffscreen;
+        this.offscreen = isOffscreen;
+        this.syncPaused();
+    }
+
+    /**
+     * Pausa o reanuda el trailer a petición del usuario (clic sobre el vídeo).
+     * Con el tráiler ya descartado, un toque lo vuelve a poner en marcha.
+     */
+    togglePause(): void {
+        if (!this.autoplayEnabled.value) return;
+
+        if (this.state.value === 'idle') {
+            if (!this.hasTrailer.value && !this.trailerSource.value) return;
+            if (this.trailerSource.value) {
+                this.startTransition();
+            } else {
+                this.manualStartRequested = true;
+            }
+            return;
+        }
+
+        this.userPaused = !this.userPaused;
+        this.syncPaused();
+    }
+
+    /** La pausa efectiva es la suma de sus dos motivos. */
+    private syncPaused(): void {
+        this.isPaused.value = this.offscreen || this.userPaused;
     }
 
     /**
@@ -165,6 +222,9 @@ export class HeroTrailerViewModel {
         logger.debug('[HeroTrailerVM] Fallo en reproducción de trailer, revirtiendo a idle:', err);
         this.clearTimers();
         this.state.value = 'idle';
+        this.userPaused = false;
+        this.manualStartRequested = false;
+        this.syncPaused();
     }
 
     /** Alterna el estado de silencio del trailer. */
@@ -177,19 +237,27 @@ export class HeroTrailerViewModel {
         this.isMuted.value = muted;
     }
 
+    /** Guarda el ajuste de reproducción automática. */
+    setAutoplayEnabled(enabled: boolean): void {
+        setTrailerPrefs({ autoplay: enabled });
+    }
+
+    /** Guarda el ajuste de sonido de los tráilers. */
+    setTrailerAudioEnabled(enabled: boolean): void {
+        setTrailerPrefs({ audio: enabled });
+    }
+
     /** Reinicia inmediatamente el estado a idle. */
     reset(): void {
         this.clearTimers();
         this.state.value = 'idle';
-        this.timerFired = false;
+        this.userPaused = false;
+        this.manualStartRequested = false;
+        this.syncPaused();
     }
 
     /** Cancela temporizadores en vuelo. */
     private clearTimers(): void {
-        if (this.countdownTimer) {
-            clearTimeout(this.countdownTimer);
-            this.countdownTimer = null;
-        }
         if (this.transitionTimer) {
             clearTimeout(this.transitionTimer);
             this.transitionTimer = null;
@@ -198,11 +266,13 @@ export class HeroTrailerViewModel {
 
     /** Limpia recursos y suscripciones. */
     dispose(): void {
-        this.disposed = true;
         this.clearTimers();
         this.currentResolutionId = null;
         this.state.value = 'idle';
         this.trailerSource.value = null;
+        if (typeof window !== 'undefined') {
+            window.removeEventListener(TRAILER_PREFS_EVENT, this.onPrefsChanged);
+        }
     }
 }
 

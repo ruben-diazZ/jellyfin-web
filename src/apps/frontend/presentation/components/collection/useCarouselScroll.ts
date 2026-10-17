@@ -4,6 +4,7 @@
 // SubCollectionsCarousel.
 
 import { useEffect, useRef, useState } from 'react';
+import { scrollBehavior } from 'utils/motion';
 
 type CarouselScrollState = {
     scrollContainerRef: React.RefObject<HTMLDivElement>;
@@ -18,8 +19,11 @@ type CarouselScrollState = {
  *
  * @param deps — lista de dependencias que, al cambiar, recalculan el scroll
  *   (típicamente `[items]`).
+ * @param enabled — si es `false` no se suscriben listeners. Los carriles sin
+ *   flechas no necesitan saber si pueden desplazarse; antes todos instalaban
+ *   un listener de scroll y otro de resize para nada.
  */
-export function useCarouselScroll(deps: unknown[] = []): CarouselScrollState {
+export function useCarouselScroll(deps: unknown[] = [], enabled = true): CarouselScrollState {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
@@ -32,6 +36,11 @@ export function useCarouselScroll(deps: unknown[] = []): CarouselScrollState {
     };
 
     useEffect(() => {
+        if (!enabled) {
+            setCanScrollLeft(false);
+            setCanScrollRight(false);
+            return;
+        }
         checkScrollButtons();
         const el = scrollContainerRef.current;
         if (!el) return;
@@ -42,13 +51,13 @@ export function useCarouselScroll(deps: unknown[] = []): CarouselScrollState {
             window.removeEventListener('resize', checkScrollButtons);
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, deps);
+    }, [enabled, ...deps]);
 
     const scrollByAmount = (direction: 'left' | 'right') => {
         const el = scrollContainerRef.current;
-        if (!el) return;
+        if (!enabled || !el) return;
         const amount = (el.clientWidth * 0.75) * (direction === 'left' ? -1 : 1);
-        el.scrollBy({ left: amount, behavior: 'smooth' });
+        el.scrollBy({ left: amount, behavior: scrollBehavior() });
     };
 
     return { scrollContainerRef, canScrollLeft, canScrollRight, scrollByAmount };

@@ -41,14 +41,14 @@ export function PersonFilmography({ movies, shows, name, navigate }: PersonFilmo
     return (
         <div>
             <FilmographyRow
-                title='Películas'
+                title={globalize.translate('Movies')}
                 items={movies}
                 watchedCount={moviesWatched}
                 renderCard={(m) => <MovieCard movie={m} navigate={navigate} />}
                 marginBottom={40}
             />
             <FilmographyRow
-                title='Series'
+                title={globalize.translate('Shows')}
                 items={shows}
                 watchedCount={showsWatched}
                 renderCard={(s) => <PosterCard slide={s} navigate={navigate} />}

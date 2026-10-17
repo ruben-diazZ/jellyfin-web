@@ -11,6 +11,8 @@ type Props = {
     fontSize?: number | string;
     lineHeight?: number | string;
     color?: string;
+    /** Alineación del párrafo y del botón que lo despliega. */
+    textAlign?: CSSProperties['textAlign'];
     style?: CSSProperties;
 };
 
@@ -26,6 +28,7 @@ export function SynopsisText({
     fontSize,
     lineHeight = 1.55,
     color = 'rgba(255,255,255,0.82)',
+    textAlign,
     style
 }: Props) {
     const [expanded, setExpanded] = useState(false);
@@ -45,6 +48,8 @@ export function SynopsisText({
                 margin: 0,
                 color,
                 maxWidth,
+                textAlign,
+                marginInline: textAlign === 'center' ? 'auto' : undefined,
                 textWrap: 'pretty',
                 fontWeight: 400,
                 ...(isClamped ? {
@@ -70,11 +75,12 @@ export function SynopsisText({
                         background: 'transparent',
                         border: 'none',
                         padding: 0,
-                        textAlign: 'left',
+                        textAlign: textAlign ?? 'left',
                         cursor: 'pointer',
                         display: 'block',
                         width: '100%',
-                        maxWidth
+                        maxWidth,
+                        marginInline: textAlign === 'center' ? 'auto' : undefined
                     }}
                 >
                     {pElement}

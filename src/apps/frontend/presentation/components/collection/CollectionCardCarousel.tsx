@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import globalize from 'lib/globalize';
 import { T } from '../../theme/tokens';
 import { posterDefault } from '../../theme/gradients';
@@ -11,10 +11,9 @@ import { useItemContextMenu } from '../controls/useItemContextMenu';
 import { useSelectionMode } from '../controls/useSelectionMode';
 import { selectionVM, type SelectableItem } from '../../../domain/viewModels/SelectionViewModel';
 import { useSignalSelector } from '../../../domain/bridge/useViewModel';
+import { HorizontalScroller } from '../layout/HorizontalScroller';
 import type { PlaylistItem } from '../../../domain/api';
 import type { Navigate } from '../../../app/router';
-import { useCarouselScroll } from './useCarouselScroll';
-import { CarouselNavButton } from './CarouselNavButton';
 import '../../styles/carousels.css';
 type Props = {
     items: PlaylistItem[];
@@ -25,59 +24,33 @@ type Props = {
 export function CollectionCardCarousel({ items, navigate, listId }: Props) {
     const r = useResponsive();
     const isSelecting = useSignalSelector(selectionVM.selecting, (s) => s);
-    const { scrollContainerRef, canScrollLeft, canScrollRight, scrollByAmount } = useCarouselScroll([items]);
-    const [isHovered, setIsHovered] = useState(false);
 
-    // Reducción del ~18% para aligerar la tarjeta apaisada, dar aire al banner/logo y permitir 4-5 tarjetas visibles en pantalla
-    const cardWidth = r.touch ? 200 : 316;
+    // La tarjeta apaisada gana tamaño para destacar sobre el banner/logo sin
+    // dejar de encajar varias por pantalla.
+    const cardWidth = r.touch ? 243 : 384;
     const gap = r.touch ? 16 : 24;
 
     if (!items || items.length === 0) return null;
 
     return (
-        <div
-            className='collectionCarouselWrapper'
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseLeave={() => setIsHovered(false)}
-            style={{
-                position: 'relative',
-                width: '100%'
-            }}
+        <HorizontalScroller
+            arrows
+            gap={gap}
+            deps={[items]}
+            className='collectionCarouselContainer'
+            style={{ padding: '16px 0 12px 0', pointerEvents: 'auto', msOverflowStyle: 'none', scrollBehavior: 'smooth' }}
         >
-            {!r.touch && <CarouselNavButton direction='left' onClick={() => scrollByAmount('left')} visible={isHovered && canScrollLeft} />}
-
-            {/* Carrusel deslizable */}
-            <div
-                ref={scrollContainerRef}
-                className='collectionCarouselContainer'
-                style={{
-                    position: 'relative',
-                    width: '100%',
-                    overflowX: 'auto',
-                    overflowY: 'hidden',
-                    padding: '16px 0 12px 0',
-                    pointerEvents: 'auto',
-                    display: 'flex',
-                    gap: gap,
-                    scrollbarWidth: 'none',
-                    msOverflowStyle: 'none',
-                    scrollBehavior: 'smooth'
-                }}
-            >
-                {items.map((item, idx) => (
-                    <CollectionVerticalCard
-                        key={`${item.id}-${idx}`}
-                        item={item}
-                        cardWidth={cardWidth}
-                        navigate={navigate}
-                        isSelecting={isSelecting}
-                        listId={listId}
-                    />
-                ))}
-            </div>
-
-            {!r.touch && <CarouselNavButton direction='right' onClick={() => scrollByAmount('right')} visible={isHovered && canScrollRight} />}
-        </div>
+            {items.map((item, idx) => (
+                <CollectionVerticalCard
+                    key={`${item.id}-${idx}`}
+                    item={item}
+                    cardWidth={cardWidth}
+                    navigate={navigate}
+                    isSelecting={isSelecting}
+                    listId={listId}
+                />
+            ))}
+        </HorizontalScroller>
     );
 }
 

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import globalize from 'lib/globalize';
 import { WATCHED } from '../../../../domain/stores';
 import { getShowEpisodeKeys, isShowFullyWatched } from '../../../../domain/showWatched';
@@ -22,7 +23,7 @@ import { WatchedToggle } from './WatchedToggle';
 // dos para que el cambio se vea al instante en todas partes.
 type Props = { showId: string; size?: number; badge?: boolean };
 
-export function ShowNavWatchedButton({ showId, size = 18, badge = false }: Props) {
+export const ShowNavWatchedButton = memo(function ShowNavWatchedButtonBase({ showId, size = 18, badge = false }: Props) {
     useWatchedVersion(showId);
     useVmSignals(showVM, (vm) => [vm.show]);
     const proto = PROTO_DATA.shows[showId];
@@ -48,5 +49,5 @@ export function ShowNavWatchedButton({ showId, size = 18, badge = false }: Props
             ariaLabel={globalize.translate(allWatched ? 'MarkSeriesAsUnwatched' : 'MarkSeriesAsWatched')}
         />
     );
-}
+});
 

@@ -2,7 +2,7 @@ import { computed, type Signal } from '@preact/signals-core';
 import { PROTO_DATA, type Movie, type Show, type ListEntry } from '../../../data/models';
 import { episodeKey } from '../../../data/stores/itemKeys';
 import { getItemGenres, type GenresItem } from '../../genres';
-import { runtimeMinutes } from '../../utils/runtime';
+import { runtimeMinutes } from '../utils/runtime';
 import { isShowFullyWatched } from '../../showWatched';
 import { getItemTags, normalizeTagForSearch } from '../../tags';
 import { parseQuery, normalizeSearchText } from './SearchQueryParser';

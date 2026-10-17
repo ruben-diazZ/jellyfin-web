@@ -87,6 +87,41 @@ function precede(a: Element, b: Element): boolean {
     return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
+/** Bloque de logo y contexto (el que se oculta con el tráiler). */
+function infoBlock(): HTMLElement {
+    const logo = host?.querySelector('button[aria-label="The Batman"]');
+    expect(logo).not.toBeNull();
+    return (logo as HTMLElement).parentElement as HTMLElement;
+}
+
+/** Monta el hero con el tráiler ya en marcha y el vídeo doblado. */
+function renderTrailer(opts: { isPaused?: boolean; slides?: CarouselSlide[] } = {}) {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+    const onToggleTrailer = vi.fn();
+
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+        root?.render(
+            <MobileThemeProvider>
+                <MobileHero
+                    slides={opts.slides ?? SLIDES} idx={0} tablet={false}
+                    goSlide={() => undefined} onPlay={() => undefined}
+                    navigate={() => undefined}
+                    trailerState='playing'
+                    trailerSource={{ type: 'video', url: 'http://srv/trailer.mp4', isHls: false }}
+                    isPaused={opts.isPaused}
+                    onToggleTrailer={onToggleTrailer}
+                />
+            </MobileThemeProvider>
+        );
+    });
+    return onToggleTrailer;
+}
+
 describe('MobileHero', () => {
     beforeEach(() => {
         document.documentElement.className = 'layout-mobile';
@@ -99,14 +134,16 @@ describe('MobileHero', () => {
         host = null;
         document.documentElement.className = '';
         document.getElementById('jfp-m3-tokens')?.remove();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
         vi.unstubAllGlobals();
     });
 
     it('ocupa el alto completo del contenedor', () => {
         render(false);
         const section = host?.querySelector('section');
-        // La altura la fija el contenedor de HomePage (55% en vertical, 100%
-        // en apaisado); el hero solo la llena.
+        // La altura la fija el contenedor de HomePage (55% en vertical, 40%
+        // con el tráiler en marcha y 100% en apaisado); el hero solo la llena.
         expect(section?.style.height).toBe('100%');
     });
 
@@ -242,19 +279,164 @@ describe('MobileHero', () => {
         expect(content.style.transform).toBe('translateY(-20px)');
     });
 
-    it('muestra las categorías encima del logo cuando el slide tiene géneros', () => {
+    it('pausa el trailer al tocar el hero, pero no al pulsar un botón', () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+        vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+        vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+        const onToggleTrailer = vi.fn();
+
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        root = createRoot(host);
+        act(() => {
+            root?.render(
+                <MobileThemeProvider>
+                    <MobileHero
+                        slides={SLIDES} idx={0} tablet={false}
+                        goSlide={() => undefined} onPlay={() => undefined}
+                        navigate={() => undefined}
+                        trailerState='playing'
+                        trailerSource={{ type: 'video', url: 'http://srv/trailer.mp4', isHls: false }}
+                        onToggleTrailer={onToggleTrailer}
+                    />
+                </MobileThemeProvider>
+            );
+        });
+
+        // Toque en una zona vacía del hero.
+        const section = host.querySelector('section') as HTMLElement;
+        act(() => { section.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+        expect(onToggleTrailer).toHaveBeenCalledTimes(1);
+
+        // El play tiene su propia acción: no debe contar como toque al trailer.
+        const play = host.querySelector('button[aria-label="Continue watching"]') as HTMLElement;
+        act(() => { play.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+        expect(onToggleTrailer).toHaveBeenCalledTimes(1);
+    });
+
+    it('vuelve a arrancar el trailer al tocar el hero cuando está en reposo', () => {
+        const onToggleTrailer = vi.fn();
+
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        root = createRoot(host);
+        act(() => {
+            root?.render(
+                <MobileThemeProvider>
+                    <MobileHero
+                        slides={SLIDES} idx={0} tablet={false}
+                        goSlide={() => undefined} onPlay={() => undefined}
+                        navigate={() => undefined}
+                        trailerState='idle'
+                        trailerSource={{ type: 'video', url: 'http://srv/trailer.mp4', isHls: false }}
+                        onToggleTrailer={onToggleTrailer}
+                    />
+                </MobileThemeProvider>
+            );
+        });
+
+        const section = host.querySelector('section') as HTMLElement;
+        act(() => { section.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+        expect(onToggleTrailer).toHaveBeenCalledTimes(1);
+    });
+
+    it('no pinta los géneros encima del logo en móvil', () => {
         render(false, [slide({
             id: 'demon', kind: 'show', title: 'Demon Slayer',
             logo: 'http://srv/logo.png', genres: ['Animación', 'Acción']
         })]);
         const logoBtn = host?.querySelector('button[aria-label="Demon Slayer"]');
-        const genreBtn = host?.querySelector('button');
-        expect(genreBtn?.textContent).toBe('Animación');
-        expect(precede(genreBtn as Element, logoBtn as Element)).toBe(true);
+        expect(logoBtn).not.toBeNull();
+        // En pantallas pequeñas los géneros se cortaban sobre el logo: el hero
+        // de la Home móvil solo muestra el logo. El lienzo no debe contener ni
+        // el texto ni un botón que lleve a la página del género.
+        expect(host?.textContent).not.toContain('Animación');
+        expect(routes).toEqual([]);
+    });
 
-        // Al pulsar sobre un género navega a su página correspondiente
-        act(() => { (genreBtn as HTMLElement).click(); });
-        expect(routes).toEqual([{ page: 'genre', genre: 'Animación' }]);
+    it('con el tráiler en marcha mantiene el play en su sitio y esconde logo y contexto', () => {
+        renderTrailer();
+        expect(host?.querySelector('button[aria-label="Continue watching"]')).not.toBeNull();
+        // El play no cambia de sitio: sigue siendo hijo de la columna, no un
+        // elemento absoluto centrado.
+        const play = host?.querySelector('button[aria-label="Continue watching"]') as HTMLElement;
+        expect(play.parentElement?.style.position).not.toBe('absolute');
+        // El logo sigue montado (para poder asomarlo) pero oculto y sin toques.
+        expect(infoBlock().style.opacity).toBe('0');
+        expect(infoBlock().style.pointerEvents).toBe('none');
+        // La animación de entrada acaba en `opacity: 1` con `both`: si sigue
+        // puesta, pisa el `opacity: 0` y el logo nunca se esconde.
+        expect(infoBlock().style.animation).toBe('');
+        // Menú y puntos también se ocultan.
+        expect(host?.querySelector('button[aria-label="More"]')?.parentElement?.parentElement?.style.opacity).toBe('0');
+        expect(host?.querySelector('button[aria-label="Slide 2"]')?.parentElement?.style.opacity).toBe('0');
+    });
+
+    it('mantiene la caja del logo al arrancar el tráiler para que el play no salte', () => {
+        const withLogo = [slide({ id: 'batman', title: 'The Batman', logo: 'http://srv/logo.png' })];
+        render(false, withLogo);
+        const idle = host?.querySelector('button[aria-label="The Batman"] img') as HTMLElement;
+        const idleMaxHeight = idle.style.maxHeight;
+        const idleMaxWidth = idle.style.maxWidth;
+        expect(idle.style.transform).toBe('scale(1)');
+
+        renderTrailer({ slides: withLogo });
+        const playing = host?.querySelector('button[aria-label="The Batman"] img') as HTMLElement;
+        // Misma caja: si encogiera, el bloque perdería alto y el play, anclado
+        // abajo, bajaría de golpe al arrancar el vídeo.
+        expect(playing.style.maxHeight).toBe(idleMaxHeight);
+        expect(playing.style.maxWidth).toBe(idleMaxWidth);
+        // El asomo se hace con `scale`, que no altera el flujo.
+        expect(playing.style.transform).toBe('scale(0.5)');
+    });
+
+    it('con el tráiler pausado retira el bloque grande y muestra el logo en la fila compacta', () => {
+        renderTrailer({ isPaused: true });
+
+        // El bloque grande sigue montado pero oculto.
+        expect(infoBlock().style.display).toBe('none');
+
+        // El logo reaparece en la fila compacta de pausa, con su play al 100%.
+        const logos = [...(host?.querySelectorAll('button[aria-label="The Batman"]') ?? [])];
+        expect(logos).toHaveLength(2);
+        const compact = logos[1].parentElement as HTMLElement;
+        expect(compact.style.display).toBe('flex');
+        expect(compact.querySelector('button[aria-label="Continue watching"]')).not.toBeNull();
+    });
+
+    it('asoma el logo al pulsar un control y lo esconde solo, refrescando la cuenta', () => {
+        vi.useFakeTimers();
+        renderTrailer();
+
+        expect(infoBlock().style.opacity).toBe('0');
+        const play = host?.querySelector('button[aria-label="Continue watching"]') as HTMLElement;
+        act(() => { play.click(); });
+        expect(infoBlock().style.opacity).toBe('1');
+        expect(infoBlock().style.pointerEvents).toBe('auto');
+
+        // Casi agotado el margen, un desplazamiento reinicia la cuenta.
+        act(() => { vi.advanceTimersByTime(3900); });
+        expect(infoBlock().style.opacity).toBe('1');
+        act(() => { window.dispatchEvent(new Event('scroll')); });
+        act(() => { vi.advanceTimersByTime(3900); });
+        expect(infoBlock().style.opacity).toBe('1');
+
+        act(() => { vi.advanceTimersByTime(200); });
+        expect(infoBlock().style.opacity).toBe('0');
+        expect(infoBlock().style.pointerEvents).toBe('none');
+    });
+
+    it('cualquier interacción con la app asoma el logo y se vuelve a esconder', () => {
+        vi.useFakeTimers();
+        renderTrailer();
+        expect(infoBlock().style.opacity).toBe('0');
+
+        act(() => { window.dispatchEvent(new Event('pointerdown')); });
+        expect(infoBlock().style.opacity).toBe('1');
+
+        // Sin más toques, vuelve a ocultarse.
+        act(() => { vi.advanceTimersByTime(4100); });
+        expect(infoBlock().style.opacity).toBe('0');
     });
 });
 

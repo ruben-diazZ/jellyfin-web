@@ -1,5 +1,5 @@
 // Memoria de posición de scroll por tab (solo mobile/tablet). Al volver a
-// un destino de la navegación inferior/rail se restaura donde estaba; las
+// un destino de la navegación inferior se restaura donde estaba; las
 // páginas de detalle siempre entran arriba. Vive en memoria: navegar es
 // dentro de la misma sesión SPA.
 

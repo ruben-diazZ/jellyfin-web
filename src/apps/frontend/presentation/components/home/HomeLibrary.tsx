@@ -25,56 +25,29 @@ function getSectionStyle(touch: boolean) {
     } as const;
 }
 
-function getHeadingStyle(titleOpacity?: number, titleTranslateY?: number) {
-    return titleOpacity !== undefined ? {
-        opacity: titleOpacity,
-        transform: titleTranslateY ? `translateY(${titleTranslateY}px)` : undefined,
+function getHeadingStyle() {
+    // Las escribe `HomePage` como variables CSS en el contenedor de la
+    // biblioteca: así el scroll no re-renderiza las filas.
+    return {
+        opacity: 'var(--jfp-home-heading-opacity, 1)',
+        transform: 'translateY(var(--jfp-home-heading-y, 0px))',
         willChange: 'opacity, transform'
-    } : undefined;
+    } as const;
 }
 
-export const HomeLibrary = React.memo(function HomeLibraryBase({
-    navigate,
-    titleOpacity,
-    titleTranslateY
-}: {
-    navigate: Navigate;
-    titleOpacity?: number;
-    titleTranslateY?: number;
-}) {
+export const HomeLibrary = React.memo(function HomeLibraryBase({ navigate }: { navigate: Navigate }) {
     const { session } = useSession();
     const jellyfinMode = !!session?.accessToken;
     if (jellyfinMode) {
-        return (
-            <HomeLibraryJellyfin
-                navigate={navigate}
-                titleOpacity={titleOpacity}
-                titleTranslateY={titleTranslateY}
-            />
-        );
+        return <HomeLibraryJellyfin navigate={navigate} />;
     }
-    return (
-        <HomeLibraryProto
-            data={PROTO_DATA}
-            navigate={navigate}
-            titleOpacity={titleOpacity}
-            titleTranslateY={titleTranslateY}
-        />
-    );
+    return <HomeLibraryProto data={PROTO_DATA} navigate={navigate} />;
 });
 
-function HomeLibraryJellyfin({
-    navigate,
-    titleOpacity,
-    titleTranslateY
-}: {
-    navigate: Navigate;
-    titleOpacity?: number;
-    titleTranslateY?: number;
-}) {
+function HomeLibraryJellyfin({ navigate }: { navigate: Navigate }) {
     const r = useResponsive();
     const sectionStyle = getSectionStyle(r.touch);
-    const headingStyle = getHeadingStyle(titleOpacity, titleTranslateY);
+    const headingStyle = getHeadingStyle();
 
     useVmSignals(homeVM, (vm) => [
         vm.continueWatching,
@@ -173,18 +146,14 @@ function HomeLibraryJellyfin({
 
 function HomeLibraryProto({
     data,
-    navigate,
-    titleOpacity,
-    titleTranslateY
+    navigate
 }: {
     data: typeof PROTO_DATA;
     navigate: Navigate;
-    titleOpacity?: number;
-    titleTranslateY?: number;
 }) {
     const r = useResponsive();
     const sectionStyle = getSectionStyle(r.touch);
-    const headingStyle = getHeadingStyle(titleOpacity, titleTranslateY);
+    const headingStyle = getHeadingStyle();
 
     const cw = useMemo(() => data.carousel.filter((s) => s.type === 'continue'), [data.carousel]);
     const { recent, mostPlayed, hydrated } = useMemo(() => {

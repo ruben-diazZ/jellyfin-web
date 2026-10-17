@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { T } from '../../theme/tokens';
 import { useResponsive } from '../../theme/responsive';
 import { TextButton } from '../controls/buttons/TextButton';
+import { HorizontalScroller } from './HorizontalScroller';
 
 type Props = {
     title: string;
@@ -79,23 +80,20 @@ export function Row({ title, children, onTitleClick, headingStyle, style }: Prop
  */
 export function RowScroller({ children }: { children: ReactNode }) {
     const r = useResponsive();
-    const style: CSSProperties = {
-        display: 'flex',
-        gap: r.touch ? r.gap : 16,
-        overflowX: 'auto',
-        paddingTop: 8,
-        paddingBottom: r.touch ? 6 : 16,
-        marginTop: -8,
-        marginBottom: -16,
-        ...(r.touch ? {
-            scrollSnapType: 'x mandatory',
-            // Hueco para la sombra M3 de las tarjetas, que el scroll recorta.
-            scrollbarWidth: 'none' as const
-        } : {})
-    };
     return (
-        <div style={style} data-jfp-row=''>
+        <HorizontalScroller
+            rowAttr
+            snap='touch'
+            // Holgura para la elevación y la sombra de hover de las tarjetas,
+            // que el scroll recortaría.
+            style={{
+                paddingTop: 8,
+                paddingBottom: r.touch ? 6 : 16,
+                marginTop: -8,
+                marginBottom: -16
+            }}
+        >
             {children}
-        </div>
+        </HorizontalScroller>
     );
 }

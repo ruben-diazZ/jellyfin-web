@@ -1,3 +1,5 @@
+import globalize from 'lib/globalize';
+
 import { memo, useMemo } from 'react';
 import { episodeKey, WATCHED } from '../../../domain/stores';
 import { useWatchedVersion } from '../../../domain/bridge/useWatched';
@@ -30,7 +32,7 @@ type Props = {
 // Póster vertical de serie (fila de home y librería).
 export const PosterCard = memo(function PosterCardBase({ slide, navigate, fluid }: Props) {
     const r = useResponsive();
-    // 130/160 en mobile/tablet (spec 4.1); desktop conserva 230.
+    // El ancho lo manda useResponsive en táctil; en desktop, POSTER_W.
     const w = r.touch ? r.cardW : POSTER_W;
     // Acotado a esta serie: sin el ámbito, marcar un episodio cualquiera
     // repintaba las decenas de tarjetas de la Home.
@@ -62,7 +64,7 @@ export const PosterCard = memo(function PosterCardBase({ slide, navigate, fluid 
             logo={slide.logo}
             title={slide.title}
             progress={progress}
-            caption={`${slide.year} · Serie`}
+            caption={`${slide.year} · ${globalize.translate('Series')}`}
         />
     );
 });

@@ -11,11 +11,12 @@ import { useItemContextMenu } from '../controls/useItemContextMenu';
 import { HeroTrailerVideo } from './HeroTrailerVideo';
 import { HeroGenres } from '../layout/DetailHero';
 import { useHeroBackdrop } from '../../theme/responsive';
+import { useTrailerPeek } from '../../hooks/useTrailerPeek';
 import { cleanGenres } from '../../../domain/genres';
 import type { HeroTrailerState, TrailerSource } from '../../../domain/viewModels/HeroTrailerViewModel';
 import type { Navigate } from '../../../app/router';
 
-const HERO_VIGNETTE_STYLE: React.CSSProperties = { position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, transparent 35%, rgba(0,0,0,0.2) 55%, rgba(0,0,0,0.65) 75%, rgba(0,0,0,0.95) 92%, #000 100%)', pointerEvents: 'none' };
+const HERO_VIGNETTE_STYLE: React.CSSProperties = { position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, transparent 35%, rgba(0,0,0,0.08) 48%, rgba(0,0,0,0.28) 62%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,0.90) 92%, #000 100%)', pointerEvents: 'none' };
 
 export const HeroSlide = React.memo(function HeroSlideBase({
     slide,
@@ -48,6 +49,15 @@ export const HeroSlide = React.memo(function HeroSlideBase({
 }) {
     const isContinue = slide.type === 'continue';
     const isTrailerActive = isActive && trailerState !== 'idle' && !!trailerSource;
+    const trailerMode: 'idle' | 'playing' | 'paused' = !isTrailerActive ? 'idle' : isPaused ? 'paused' : 'playing';
+    // En playing el bloque se asoma solo con un gesto del usuario.
+    const { visible: contentRevealed } = useTrailerPeek(trailerMode === 'playing', {
+        pointerMovement: true,
+        touchStart: true,
+        keydown: true
+    });
+    // En paused el bloque de la esquina desaparece: el logo va encima del play.
+    const showContent = trailerMode === 'idle' || (trailerMode === 'playing' && contentRevealed);
     const { prewarm } = usePlayer();
     const showData = PROTO_DATA.shows[slide.id] || PROTO_DATA.movies[slide.id];
     const logo = slide.logo ?? showData?.logo;
@@ -122,21 +132,18 @@ export const HeroSlide = React.memo(function HeroSlideBase({
                         justifyContent: 'flex-end',
                         textAlign: 'center',
                         maxWidth: '100%',
-                        transformOrigin: 'bottom left',
-                        transform: isTrailerActive ?
-                            'translate(calc(-50vw + 50% + 12px), 132px) scale(0.80)' :
-                            'translate(0, 0) scale(1)',
-                        transition: 'transform 550ms cubic-bezier(0.25, 1, 0.5, 1), opacity 550ms ease',
-                        willChange: 'transform',
-                        pointerEvents: 'auto'
+                        // El bloque no se mueve: sin transform no hay animación
+                        // fantasma al cambiar entre playing y paused. En playing
+                        // solo se asoma con un gesto del usuario.
+                        opacity: showContent ? 1 : 0,
+                        transition: 'opacity 550ms ease',
+                        willChange: 'opacity',
+                        pointerEvents: showContent ? 'auto' : 'none'
                     }}
                 >
-                    {heroGenres.length > 0 && (
-                        <div style={{
-                            transform: isTrailerActive ? 'translateY(16px)' : 'translateY(0)',
-                            transition: 'transform 550ms cubic-bezier(0.25, 1, 0.5, 1)',
-                            willChange: 'transform'
-                        }}>
+                    {/* Géneros y metadatos solo en idle */}
+                    {heroGenres.length > 0 && trailerMode === 'idle' && (
+                        <div>
                             <HeroGenres
                                 genres={heroGenres}
                                 navigate={navigate}
@@ -158,28 +165,27 @@ export const HeroSlide = React.memo(function HeroSlideBase({
                                 alt={slide.title}
                                 decoding='async'
                                 style={{
-                                    maxWidth: 518, maxHeight: 176, width: 'auto', height: 'auto',
-                                    objectFit: 'contain', filter: 'drop-shadow(0 4px 50px rgba(0,0,0,0.6))',
-                                    transform: isTrailerActive ? 'scale(0.90)' : 'scale(1)',
-                                    transformOrigin: 'bottom center',
-                                    transition: 'transform 550ms cubic-bezier(0.25, 1, 0.5, 1)'
+                                    maxWidth: 518,
+                                    maxHeight: 176,
+                                    width: 'auto', height: 'auto',
+                                    objectFit: 'contain', filter: 'drop-shadow(0 4px 50px rgba(0,0,0,0.6))'
                                 }}
                             />
                         ) : (
                             <h1 style={{
-                                fontFamily: T.ui, fontSize: 'clamp(64px, 7.7vw, 128px)', lineHeight: 0.92,
+                                fontFamily: T.ui,
+                                fontSize: 'clamp(64px, 7.7vw, 128px)',
+                                lineHeight: 0.92,
                                 margin: 0, fontWeight: 250, letterSpacing: -2,
-                                textShadow: '0 4px 50px rgba(0,0,0,0.55)', textWrap: 'balance',
-                                transform: isTrailerActive ? 'scale(0.90)' : 'scale(1)',
-                                transformOrigin: 'bottom center',
-                                transition: 'transform 550ms cubic-bezier(0.25, 1, 0.5, 1)'
+                                textShadow: '0 4px 50px rgba(0,0,0,0.55)', textWrap: 'balance'
                             }}>
                                 {slide.title}
                             </h1>
                         )}
                     </TextButton>
 
-                    {isContinue && slide.season != null ? (
+                    {/* Metadatos (año, rating…) solo en idle */}
+                    {trailerMode === 'idle' && (isContinue && slide.season != null ? (
                         <div style={{
                             fontFamily: T.ui, fontSize: 15, color: 'rgba(255,255,255,0.72)',
                             marginBottom: 22, display: 'flex', alignItems: 'center', gap: 13,
@@ -205,9 +211,7 @@ export const HeroSlide = React.memo(function HeroSlideBase({
                                             {slide.episodeTitle && (
                                                 <>
                                                     <Ic.Dot />
-                                                    <span style={{
-                                                        fontFamily: T.ui, fontSize: 20
-                                                    }}>
+                                                    <span style={{ fontFamily: T.ui, fontSize: 20 }}>
                                                         {slide.episodeTitle}
                                                     </span>
                                                 </>
@@ -223,28 +227,20 @@ export const HeroSlide = React.memo(function HeroSlideBase({
                             marginBottom: 22, display: 'flex', alignItems: 'center', justifyContent: 'center',
                             gap: 13, flexWrap: 'wrap'
                         }}>
-                            <span style={{ letterSpacing: 2, fontWeight: 500 }}>
-                                {slide.year}
-                            </span>
-
+                            <span style={{ letterSpacing: 2, fontWeight: 500 }}>{slide.year}</span>
                             {ageRating && (
                                 <>
                                     <Ic.Dot />
                                     <span style={{
                                         border: '1px solid rgba(255,255,255,0.35)',
-                                        padding: '2px 8px',
-                                        fontSize: 12,
-                                        fontWeight: 600,
-                                        borderRadius: 3,
-                                        letterSpacing: 0.5,
-                                        lineHeight: 1,
+                                        padding: '2px 8px', fontSize: 12, fontWeight: 600,
+                                        borderRadius: 3, letterSpacing: 0.5, lineHeight: 1,
                                         color: 'rgba(255,255,255,0.9)'
                                     }}>
                                         {ageRating}
                                     </span>
                                 </>
                             )}
-
                             {imdbRating != null && imdbRating > 0 && (
                                 <>
                                     <Ic.Dot />
@@ -257,21 +253,63 @@ export const HeroSlide = React.memo(function HeroSlideBase({
                                 </>
                             )}
                         </div>
-                    )}
+                    ))}
                 </div>
+
+                {/* Logo encima del play — solo cuando el tráiler está pausado */}
+                {trailerMode === 'paused' && (
+                    <div style={{
+                        position: 'absolute',
+                        bottom: 'calc(168px + 106px + 20px)',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        pointerEvents: 'auto',
+                        animation: 'jfp-fade-in 0.4s ease-out both'
+                    }}>
+                        <TextButton onClick={goDetail} label={slide.title}>
+                            {logo ? (
+                                <img
+                                    src={logo}
+                                    alt={slide.title}
+                                    decoding='async'
+                                    style={{
+                                        maxWidth: 322,
+                                        maxHeight: 92,
+                                        width: 'auto',
+                                        height: 'auto',
+                                        objectFit: 'contain',
+                                        filter: 'drop-shadow(0 4px 30px rgba(0,0,0,0.65))',
+                                        display: 'block'
+                                    }}
+                                />
+                            ) : (
+                                <span style={{
+                                    fontFamily: T.ui, fontSize: 32, fontWeight: 300,
+                                    letterSpacing: -0.5, textShadow: '0 2px 20px rgba(0,0,0,0.6)',
+                                    whiteSpace: 'nowrap'
+                                }}>
+                                    {slide.title}
+                                </span>
+                            )}
+                        </TextButton>
+                    </div>
+                )}
 
                 <div
                     style={{
                         marginBottom: isContinue ? 15 : 0,
-                        opacity: isTrailerActive ? 0.35 : 1,
+                        opacity: trailerMode === 'playing' ? 0.35 : 1,
                         transition: 'opacity 550ms ease',
                         willChange: 'opacity'
                     }}
                     onMouseEnter={(e) => {
-                        if (isTrailerActive) e.currentTarget.style.opacity = '0.9';
+                        if (trailerMode === 'playing') e.currentTarget.style.opacity = '0.9';
                     }}
                     onMouseLeave={(e) => {
-                        if (isTrailerActive) e.currentTarget.style.opacity = '0.35';
+                        if (trailerMode === 'playing') e.currentTarget.style.opacity = '0.35';
                     }}
                 >
                     <PlayBtn

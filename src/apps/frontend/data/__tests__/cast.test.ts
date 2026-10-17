@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { loadCastSender } from '../castSender';
+import { loadCastSender } from '../cast';
 
 describe('loadCastSender', () => {
     let scriptElements: HTMLScriptElement[] = [];

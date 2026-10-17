@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TitlePreferences } from '../titlePreferences';
-import * as languagePrefsModule from '../../../data/preferences/languagePrefs';
+import * as languagePrefsModule from '../../../data/stores/languagePrefs';
 
-vi.mock('../../../data/preferences/languagePrefs');
+vi.mock('../../../data/stores/languagePrefs');
 
 describe('TitlePreferences', () => {
     let prefs: TitlePreferences;

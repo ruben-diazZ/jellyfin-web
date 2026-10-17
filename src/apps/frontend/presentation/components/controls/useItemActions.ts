@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import globalize from 'lib/globalize';
 
 import { useToast } from '../toast/ToastProvider';
@@ -152,7 +152,11 @@ export function useItemActions({
         }
     } : undefined;
 
-    return {
+    // Memoizar el objeto retornado: sin esto, `MoreButton` (y cualquier consumer
+    // de este hook) se repintaba cada vez que cambiaba el padre, porque el
+    // objeto literal era referencia nueva en cada render aunque sus campos
+    // internos fueran estables.
+    return useMemo(() => ({
         // Estado de diálogos
         editor,
         setEditor,
@@ -179,5 +183,10 @@ export function useItemActions({
         doDownload,
         doSelect,
         doRemoveFromList
-    };
+    }), [
+        editor, addTo, refreshOpen, tagsOpen, confirmDelete,
+        isReal, canQueue, isSelected, toast,
+        doPlay, doPlayNextEpisode, doQueue, doRefresh, doDelete,
+        openNative, doDownload, doSelect, doRemoveFromList
+    ]);
 }

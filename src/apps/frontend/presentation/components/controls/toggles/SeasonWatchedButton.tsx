@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import globalize from 'lib/globalize';
 import { seasonKey, WATCHED } from '../../../../domain/stores';
 import { getSeasonEpisodeKeys, isSeasonFullyWatched } from '../../../../domain/showWatched';
@@ -10,7 +11,7 @@ type Props = { show: Show; season: Season; size?: number };
 // "Visto" para una temporada: agregado a partir de sus episodios. Con
 // sesión real, marca a nivel de temporada en el server (propaga a
 // episodios) y actualiza el store local para feedback instantáneo.
-export function SeasonWatchedButton({ show, season, size = 15 }: Props) {
+export const SeasonWatchedButton = memo(function SeasonWatchedButtonBase({ show, season, size = 15 }: Props) {
     const epIds = getSeasonEpisodeKeys(show.id, season);
     useWatchedVersion(seasonKey(show.id, season.n));
     const all = isSeasonFullyWatched(show.id, season);
@@ -26,5 +27,5 @@ export function SeasonWatchedButton({ show, season, size = 15 }: Props) {
             ariaLabel={globalize.translate(all ? 'MarkSeasonAsUnwatched' : 'MarkSeasonAsWatched')}
         />
     );
-}
+});
 

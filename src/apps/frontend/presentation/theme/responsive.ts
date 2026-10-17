@@ -27,24 +27,23 @@ export type Responsive = {
     gap: number;
 };
 
-// cardW subió de 130/160 a 156/200: con la carátula pequeña no se leía ni el
-// título incrustado ni el pie, y en un móvil siguen entrando dos por pantalla
-// (las filas se arrastran, no reparten).
+// cardW ajustado a 190/243: las tarjetas de los carriles siguen destacando
+// sobre el diseño original, pero sin ocupar tanto como en la pasada anterior.
 const MOBILE: Responsive = {
     layout: 'mobile', touch: true, mobile: true, tablet: false,
-    pagePad: 12, cardW: 156, gap: 12
+    pagePad: 12, cardW: 190, gap: 12
 };
 
 const TABLET: Responsive = {
     layout: 'tablet', touch: true, mobile: false, tablet: true,
-    pagePad: 16, cardW: 200, gap: 16
+    pagePad: 16, cardW: 243, gap: 16
 };
 
 // Los valores "desktop" no se usan para pintar (los componentes conservan
 // sus literales), pero dan un fallback coherente si alguien los lee.
 const DESKTOP: Responsive = {
     layout: null, touch: false, mobile: false, tablet: false,
-    pagePad: 56, cardW: 230, gap: 24
+    pagePad: 56, cardW: 254, gap: 24
 };
 
 export function useResponsive(): Responsive {
@@ -106,16 +105,6 @@ export function useLandscape(): boolean {
  */
 export function useMobilePortrait(): boolean {
     return !useLandscape();
-}
-
-/**
- * Tablet suficientemente alta para que el rail lateral tenga sentido. Una
- * pantalla casi cuadrada (por ejemplo 943×992) conserva el layout tablet,
- * pero usa la barra inferior centrada como un móvil para no dejar una franja
- * negra vertical a la izquierda.
- */
-export function useTallTablet(): boolean {
-    return useMediaQuery('(max-aspect-ratio: 5/6)');
 }
 
 /**

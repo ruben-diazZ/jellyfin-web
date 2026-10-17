@@ -1,6 +1,6 @@
 {
   "_comment": "Generado por `bun run autotag`. Mapa itemId -> etiquetas del vocabulario. Las claves que empiezan por _ se ignoran al leer.",
-  "_generatedAt": "2026-10-12T11:53:22.743Z",
+  "_generatedAt": "2026-10-28T13:31:46.484Z",
   "promotedTags": [
     "Romance"
   ],
@@ -134,6 +134,38 @@
     ],
     "f86cc6a932f1ce69958b7935a704de08": [
       "Romance"
+    ],
+    "789adfa621a219c75c806ecb14a97adb": [
+      "Recuentos de la vida",
+      "Salud mental"
+    ],
+    "84fc43ff6d1cc4b3f4e3e0982bd22fd0": [
+      "Ciberpunk",
+      "Distopía"
+    ],
+    "63d2c14b5eb3ee1322f58a179e716948": [
+      "Universos paralelos"
+    ],
+    "7798dbff1b5821bdc4bcadd3df004b0c": [
+      "Romance",
+      "Familia disfuncional"
+    ],
+    "48ede78284f1e398e3176199e0bdefcc": [
+      "Espacio exterior",
+      "Extraterrestres",
+      "Supervivencia"
+    ],
+    "c5750cb7925f5dac7e9134f2bc93566f": [
+      "Romance",
+      "Salud mental"
+    ],
+    "a458029982ab18a8a011724c61d9aeb8": [
+      "Spider-Man",
+      "Marvel"
+    ],
+    "5ba4d6e913a63c05c05cdeae1887921e": [
+      "Postapocalíptico",
+      "Supervivencia"
     ]
   }
 }

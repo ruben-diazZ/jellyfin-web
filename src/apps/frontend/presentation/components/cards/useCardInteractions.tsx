@@ -42,19 +42,16 @@ export type CardInteractions = {
 };
 
 export function useCardInteractions(item: CardItem, navigate: Navigate): CardInteractions {
-    const selectable: SelectableItem = {
-        id: item.id,
-        title: item.title,
-        kind: item.kind,
-        poster: item.poster,
-        year: item.year,
-        watchedKey: item.watchedKey
-    };
-
     // Campos sueltos, no el objeto `item`: las tarjetas lo reconstruyen en
-    // cada render y depender del objeto recrearía el callback sin cambiar la
-    // navegación.
-    const { onOpen: onOpenProp, kind, id, showId, seasonN, epN } = item;
+    // cada render y un `selectable` nuevo anularía el `React.memo` de la card
+    // (el `onClick` de selección depende de él y cambiaba de identidad).
+    const { id, title, kind, poster, year, watchedKey } = item;
+    const selectable = useMemo<SelectableItem>(
+        () => ({ id, title, kind, poster, year, watchedKey }),
+        [id, title, kind, poster, year, watchedKey]
+    );
+
+    const { onOpen: onOpenProp, showId, seasonN, epN } = item;
     const onOpen = useCallback(() => {
         if (onOpenProp) {
             onOpenProp();
@@ -76,12 +73,12 @@ export function useCardInteractions(item: CardItem, navigate: Navigate): CardInt
     const sel = useSelectionMode(selectable, onOpen);
 
     const ctx = useItemContextMenu({
-        id: item.id,
-        type: item.kind,
-        itemTitle: item.title,
+        id,
+        type: kind,
+        itemTitle: title,
         nextEpisodeId: item.nextEpisodeId,
-        queueSubtitle: item.queueSubtitle ?? (item.year ? String(item.year) : undefined),
-        queuePoster: item.queuePoster ?? item.poster,
+        queueSubtitle: item.queueSubtitle ?? (year ? String(year) : undefined),
+        queuePoster: item.queuePoster ?? poster,
         selectable
     });
 

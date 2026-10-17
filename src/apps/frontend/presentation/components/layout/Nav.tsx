@@ -90,16 +90,14 @@ export function Nav({ navigate, active = 'home', breadcrumb, actionId, actionDat
     }, []);
 
     // Mobile/tablet: barra superior slim — solo logo, acciones del item y
-    // avatar. Los enlaces y la lupa viven en la navegación M3 inferior/rail.
+    // avatar. Los enlaces y la lupa viven en la navegación M3 inferior.
     if (r.touch) {
         const showMobileBrandText = !isScrolled || !isScrolling;
         return (
             <div data-jfp-nav='' style={{
                 position: 'fixed', top: 0, right: 0, zIndex: 50,
-                // El rail de tablet es vertical y centrado: nunca llega hasta
-                // arriba, así que la barra arranca del borde izquierdo (si
-                // esperaba al rail, el logo quedaba flotando a media pantalla).
-                // En móvil lo único que hay que respetar es el safe-area.
+                // La barra de navegación va abajo, así que aquí arriba no hay
+                // nada que esquivar: solo el safe-area lateral.
                 left: 'env(safe-area-inset-left, 0px)',
                 padding: `calc(12px + env(safe-area-inset-top, 0px)) ${r.pagePad + 4}px 12px`,
                 display: 'flex', alignItems: 'center', gap: 14,
@@ -157,7 +155,9 @@ export function Nav({ navigate, active = 'home', breadcrumb, actionId, actionDat
     // reaparece el texto de la marca, y al pasar el ratón se despliegan los
     // enlaces con una animación suave.
     const showBrandText = !isScrolled || (!isScrolling || isHovered);
-    const showLinks = !isScrolled || (!isScrolling && (isHovered || isFocused));
+    // El foco despliega siempre, incluso con el scroll activo: si no, al
+    // tabular durante el scroll se enfocaba un enlace con opacidad 0.
+    const showLinks = !isScrolled || isFocused || (!isScrolling && isHovered);
 
     return (
         <div data-jfp-nav='' style={{

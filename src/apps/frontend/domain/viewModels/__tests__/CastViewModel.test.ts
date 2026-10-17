@@ -4,12 +4,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ApiService } from '../../../data/api/ApiService';
-import { JELLYFIN_CAST_NAMESPACE } from '../../../data/cast/castSender';
+import { JELLYFIN_CAST_NAMESPACE } from '../../../data/cast';
 import { CastViewModel } from '../CastViewModel';
 
 const loadCastSender = vi.hoisted(() => vi.fn());
-vi.mock('../../../data/cast/castSender', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('../../../data/cast/castSender')>()),
+vi.mock('../../../data/cast', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../data/cast')>()),
     loadCastSender
 }));
 vi.mock('../../../data/api/ApiService', () => ({ apiService: {} }));

@@ -69,8 +69,7 @@ export function useToast(): ToastContextValue['toast'] {
 function Toaster({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
     const r = useResponsive();
     // En táctil el snackbar se apila abajo, por encima de la píldora de
-    // navegación (o del rail, que no ocupa la franja inferior). En desktop,
-    // centrado como hasta ahora.
+    // navegación. En desktop, centrado como hasta ahora.
     const wrapStyle = r.touch ? {
         position: 'fixed' as const,
         left: besideNav(r.pagePad), right: r.pagePad,

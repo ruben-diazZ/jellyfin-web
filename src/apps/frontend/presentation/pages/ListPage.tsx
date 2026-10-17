@@ -19,10 +19,12 @@ import { PillButton } from '../components/controls/fields';
 import { CreateCollectionDialog } from '../components/controls/dialogs/CreateCollectionDialog';
 import { CardGrid } from '../components/layout/CardGrid';
 import { LoadState } from '../components/controls/LoadState';
-import { getCollectionAncestors, getCollectionItems, getPlaylistItems, type PlaylistItem } from '../../domain/api';
-import { displayItems, LISTS, type ListKind, type ListRef } from '../../domain/stores';
+import type { PlaylistItem } from '../../domain/api';
+import { LISTS, type ListKind, type ListRef } from '../../domain/stores';
 
 import { useListSync } from '../../domain/bridge/useLists';
+import { useVmSignals } from '../../domain/bridge/useViewModel';
+import { listVM } from '../../domain/viewModels/ListViewModel';
 import { useResponsive } from '../theme/responsive';
 import type { Navigate, Route } from '../../app/router';
 import { useSelectionMode } from '../components/controls/useSelectionMode';
@@ -43,31 +45,15 @@ type Props = { kind: ListKind; listId: string; navigate: Navigate };
 // discreta bajo el hero, y la imagen se cambia con el clic derecho encima.
 
 export function ListPage({ kind, listId, navigate }: Props) {
-    const [items, setItems] = useState<PlaylistItem[] | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [ancestors, setAncestors] = useState<Array<{ id: string; name: string }>>([]);
+    const vm = useVmSignals(listVM, (v) => [v.items, v.error, v.ancestors]);
+    const items = vm.items.value;
+    const error = vm.error.value;
+    const ancestors = vm.ancestors.value;
     const { list, refresh } = useListSync(kind, listId);
 
     useEffect(() => {
-        let alive = true;
-        setItems(null);
-        setError(null);
-        const fetchItems = kind === 'playlist' ? getPlaylistItems : getCollectionItems;
-        fetchItems(listId)
-            .then((all) => { if (alive) setItems(displayItems(kind, all)); })
-            .catch((e) => { if (alive) setError((e as Error).message); });
-
-        if (kind === 'collection') {
-            getCollectionAncestors(listId)
-                .then((listAncestors) => { if (alive) setAncestors(listAncestors); })
-                .catch(() => { if (alive) setAncestors([]); });
-        } else {
-            setAncestors([]);
-        }
-        return () => {
-            alive = false;
-        };
-    }, [kind, listId]);
+        void vm.load(kind, listId);
+    }, [vm, kind, listId]);
 
     useEffect(() => {
         if (!items) return;

@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 import globalize from 'lib/globalize';
 
 import { Ic } from '../../../theme/icons';
@@ -19,7 +21,7 @@ type Props = { id: string; size?: number; label?: string };
  * alturas está en el caché de `getShow`. Así cualquier FavButton sincroniza
  * sin que su callsite tenga que enterarse.
  */
-export function FavButton({ id, size = 18, label }: Props) {
+export const FavButton = memo(function FavButtonBase({ id, size = 18, label }: Props) {
     const [fav, setFav] = useFav(id);
     const toast = useToast();
     const { session } = useSession();
@@ -54,4 +56,4 @@ export function FavButton({ id, size = 18, label }: Props) {
             <Ic.Heart size={size} filled={fav} />
         </IconButton>
     );
-}
+});

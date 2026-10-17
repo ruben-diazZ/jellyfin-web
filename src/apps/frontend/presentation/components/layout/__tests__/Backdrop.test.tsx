@@ -65,8 +65,8 @@ describe('Backdrop: encuadre sin salto', () => {
         // recorrido hacia el centro (ver FadeLayer).
         expect(layer().style.backgroundPosition).toBe('40% center');
         expect(layer().style.opacity).toBe('1');
-        // La capa de imagen se recorta al área útil (a la derecha del rail
-        // de tablet): sin eso, su centro no casaba con el del contenido.
+        // La capa de imagen se recorta al área útil (a la derecha del
+        // safe-area lateral): sin eso, su centro no casaba con el del contenido.
         expect(layer().style.left).toBe('var(--jfp-nav-left, 0px)');
     });
 

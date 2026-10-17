@@ -16,10 +16,11 @@ import { ShowMetadataRows } from '../components/layout/ShowMetadataRows';
 import { ScrollHint } from '../components/layout/ScrollHint';
 import { PlayBtn } from '../components/controls/buttons/PlayBtn';
 import { MoreButton } from '../components/controls/buttons/MoreButton';
-import { useItemContextMenu } from '../components/controls/useItemContextMenu';
 import { usePlayer } from '../components/player/PlayerProvider';
+import { EpisodeCarousel } from '../components/cards/EpisodeCarousel';
 import { EpCard } from '../components/cards/EpCard';
-import { useLandscape, useResponsive, useShortViewport } from '../theme/responsive';
+import { useResponsive } from '../theme/responsive';
+import { useDetailHeroHeader } from '../hooks/useDetailHeroHeader';
 import type { Navigate } from '../../app/router';
 import { ticksFromProgress } from '../../domain/player/format';
 import { useLeaveWhen, useShowEntity } from '../hooks/useDetailEntity';
@@ -50,10 +51,24 @@ export function SeasonPage({ showId, seasonN, navigate }: PageProps) {
 function SeasonHero({ show, season, navigate }: { show: Show; season: Season; navigate: Navigate }) {
     const nextEp = season.episodes.find((e) => e.watched < 1) || season.episodes[0];
     const inProgress = nextEp && nextEp.watched > 0 && nextEp.watched < 1;
-    const r = useResponsive();
-    const short = useShortViewport();
-    const landscape = useLandscape();
-    const portraitPhone = !landscape;
+    const {
+        r, short, ctx, frameProps
+    } = useDetailHeroHeader({
+        poster: show.poster,
+        backdrop: show.backdrop,
+        // El menú contextual del hero es el mismo que el MoreButton visible,
+        // pero se invoca con clic derecho sin tocar el botón.
+        contextMenu: {
+            id: season.jfId ?? `season-${show.id}-${season.n}`,
+            type: 'season',
+            itemTitle: `${show.title} · ${globalize.translate('ValueSeason', season.n)}`,
+            nextEpisodeId: nextEp?.jfId,
+            queueSubtitle: nextEp?.title,
+            queuePoster: show.poster
+        },
+        // La temporada no encoge el hero con el tráiler (no monta ninguno).
+        mobileFrame: false
+    });
     const playSize = short ? 58 : r.touch ? 76 : PLAY_SIZE;
     const { play, prewarm } = usePlayer();
     const startPlay = () => {
@@ -68,27 +83,15 @@ function SeasonHero({ show, season, navigate }: { show: Show; season: Season; na
             navigate({ page: 'episode', showId: show.id, seasonN: season.n, epN: nextEp.n });
         }
     };
-    // Menú contextual sobre el hero: el mismo que el MoreButton visible, pero
-    // se invoca con clic derecho sin tocar el botón.
-    const ctx = useItemContextMenu({
-        id: season.jfId ?? `season-${show.id}-${season.n}`,
-        type: 'season',
-        itemTitle: `${show.title} · ${globalize.translate('ValueSeason', season.n)}`,
-        nextEpisodeId: nextEp?.jfId,
-        queueSubtitle: nextEp?.title,
-        queuePoster: show.poster
-    });
     return (
         <HeroFrame
+            {...frameProps}
             // La imagen es la de la serie, no la de la temporada: desenfocada
             // pasa a ser textura y el número gigante manda en la pantalla.
-            // En vertical manda el póster para no hacer zoom a un trozo del backdrop.
             blurred
             scrim={0}
             pos='Centro'
             pad={r.touch ? undefined : '0 48px'}
-            backdrop={portraitPhone ? (show.poster || show.backdrop || '') : (show.backdrop || '')}
-            onContextMenu={ctx.onContextMenu}
             nav={
                 <Nav
                     navigate={navigate}
@@ -238,30 +241,12 @@ function SeasonDetail({ show, season, navigate }: { show: Show; season: Season; 
                 columnas en un móvil dejan las carátulas del tamaño de un
                 sello. Se arrastra de lado y cada tarjeta se ve. */}
             {r.touch ? (
-                <div
-                    style={{
-                        display: 'flex', gap: r.gap, marginBottom: 40,
-                        overflowX: 'auto', overflowY: 'hidden',
-                        scrollSnapType: 'x mandatory',
-                        // El respiro de abajo deja sitio a la sombra M3 de las
-                        // tarjetas, que si no la recorta el scroll.
-                        paddingBottom: 8,
-                        scrollbarWidth: 'none'
-                    }}
-                >
-                    {season.episodes.map((ep) => (
-                        <div
-                            key={ep.n}
-                            style={{
-                                flex: '0 0 auto',
-                                width: r.mobile ? 232 : 296,
-                                scrollSnapAlign: 'start'
-                            }}
-                        >
-                            <EpCard show={show} season={season} ep={ep} navigate={navigate} />
-                        </div>
-                    ))}
-                </div>
+                <EpisodeCarousel
+                    show={show}
+                    season={season}
+                    navigate={navigate}
+                    style={{ marginBottom: 40 }}
+                />
             ) : (
                 <div style={{
                     display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 22, marginBottom: 80
@@ -275,7 +260,7 @@ function SeasonDetail({ show, season, navigate }: { show: Show; season: Season; 
             <div style={{ paddingTop: r.touch ? 28 : 48, borderTop: `1px solid ${T.hairline}` }}>
                 <DetailColumns>
                     <div>
-                        <SynopsisText label='Sinopsis de la temporada' text={season.synopsis} />
+                        <SynopsisText label={globalize.translate('SeasonOverview')} text={season.synopsis} />
                     </div>
                     <div>
                         <SectionLabel>{globalize.translate('HeaderDetails')}</SectionLabel>

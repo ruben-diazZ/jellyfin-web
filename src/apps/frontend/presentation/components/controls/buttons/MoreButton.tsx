@@ -1,5 +1,5 @@
 import {
-    useImperativeHandle, useRef, useState, type RefObject
+    memo, useImperativeHandle, useRef, useState, type RefObject
 } from 'react';
 
 import globalize from 'lib/globalize';
@@ -58,7 +58,7 @@ type MenuPos = {
     top?: number; bottom?: number; left?: number; right?: number; maxHeight: number;
 };
 
-export function MoreButton({
+export const MoreButton = memo(function MoreButtonBase({
     id, size = 18, items, type = 'show', itemTitle, nextEpisodeId,
     queueSubtitle, queuePoster, handle, hideTrigger, onShuffle,
     selectable, onSelect, parentListId
@@ -182,7 +182,7 @@ export function MoreButton({
             />
         </div>
     );
-}
+});
 
 /**
  * Si el menú cae del borde inferior, se ancla por arriba y crece hacia el

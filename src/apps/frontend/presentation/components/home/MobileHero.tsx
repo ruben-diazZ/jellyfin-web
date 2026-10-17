@@ -13,8 +13,15 @@
 //    encoja lo que encoja la pantalla. El alto usa --jfp-viewport-h (dvh),
 //    que descuenta la barra del navegador, y el padding inferior descuenta
 //    la píldora de navegación.
+//
+// Tres modos según el estado del tráiler:
+//  · idle    — logo grande, play centrado, puntos de carrusel.
+//  · playing — logo y géneros ocultos, play semitransparente, hint único.
+//  · paused  — fila compacta abajo: logo pequeño + metadatos + play al 100%.
+//
+// Al tocar el hero (sin deslizar) un icono fugaz confirma la pausa/reanudación.
 
-import { useRef } from 'react';
+import { useRef, useState, useEffect } from 'react';
 
 import globalize from 'lib/globalize';
 
@@ -27,12 +34,15 @@ import { MoreButton } from '../controls/buttons/MoreButton';
 import { PlayBtn } from '../controls/buttons/PlayBtn';
 
 import { NAV_BOTTOM_VAR, NAV_LEFT_VAR } from '../nav/navMetrics';
-import { HeroGenres } from '../layout/DetailHero';
-import { cleanGenres } from '../../../domain/genres';
 import type { Navigate } from '../../../app/router';
 import { SWIPE_DRAG_THRESHOLD, SWIPE_VERTICAL_TOLERANCE } from '../../../shared/gestures/thresholds';
 import type { TrailerSource, HeroTrailerState } from '../../../domain/viewModels/HeroTrailerViewModel';
 import { HeroTrailerVideo } from './HeroTrailerVideo';
+import { useTrailerPeek } from '../../hooks/useTrailerPeek';
+
+// Distancia máxima en px para que un toque cuente como tap (no micro-drag).
+const TAP_MAX_DIST = 10;
+const TRAILER_HINT_KEY = 'jfp-trailer-hint-shown';
 
 type Props = {
     slides: CarouselSlide[];
@@ -41,51 +51,116 @@ type Props = {
     goSlide: (n: number) => void;
     onPlay: () => void;
     navigate: Navigate;
-    /** Opacidad durante la transición de scroll (Home). */
     contentOpacity?: number;
-    /** Desplazamiento vertical durante la transición de scroll (Home). */
     contentTranslateY?: number;
     trailerSource?: TrailerSource | null;
     trailerState?: HeroTrailerState;
     isMuted?: boolean;
     isPaused?: boolean;
     onError?: (err?: unknown) => void;
+    onToggleTrailer?: () => void;
 };
 
 export function MobileHero({
     slides, idx, tablet, goSlide, onPlay, navigate,
     contentOpacity, contentTranslateY,
     trailerSource, trailerState = 'idle', isMuted = true, isPaused = false,
-    onError
+    onError, onToggleTrailer
 }: Props) {
     const slide = slides[Math.min(idx, slides.length - 1)];
-    // Todos los hooks van antes del early-return de `!slide`: si `slides` pasa
-    // de vacío a lleno (la Home carga en diferido) el recuento de hooks no
-    // puede cambiar entre renders.
     const short = useShortViewport();
     const landscape = useLandscape();
     const useBackdrop = useHeroBackdrop();
 
-    // Swipe horizontal para cambiar de slide.
+    // ── Swipe horizontal para cambiar de slide ──────────────────────────────
     const touchStart = useRef<{ x: number; y: number } | null>(null);
+    const swiped = useRef(false);
+
     const onTouchStart = (e: React.TouchEvent) => {
         const t = e.touches[0];
+        swiped.current = false;
         touchStart.current = { x: t.clientX, y: t.clientY };
     };
+
     const onTouchEnd = (e: React.TouchEvent) => {
         const start = touchStart.current;
         touchStart.current = null;
         const t = e.changedTouches[0];
         if (!start || !t) return;
         const dx = t.clientX - start.x;
-        if (Math.abs(dx) < SWIPE_DRAG_THRESHOLD || Math.abs(t.clientY - start.y) > SWIPE_VERTICAL_TOLERANCE) return;
-        goSlide(idx + (dx < 0 ? 1 : -1));
+        const dy = t.clientY - start.y;
+
+        // Swipe horizontal → cambiar de slide
+        if (Math.abs(dx) >= SWIPE_DRAG_THRESHOLD && Math.abs(dy) <= SWIPE_VERTICAL_TOLERANCE) {
+            swiped.current = true;
+            goSlide(idx + (dx < 0 ? 1 : -1));
+            return;
+        }
+
+        // Micro-arrastre (> 10 px en cualquier dirección) → cancelar tap
+        if (Math.sqrt(dx * dx + dy * dy) > TAP_MAX_DIST) {
+            swiped.current = true;
+        }
+    };
+
+    // ── Modos del tráiler ───────────────────────────────────────────────────
+    const isTrailerActive = trailerState === 'transitioning' || trailerState === 'playing';
+    const mode: 'idle' | 'playing' | 'paused' =
+        isTrailerActive && isPaused ? 'paused' :
+            isTrailerActive ? 'playing' : 'idle';
+
+    // Peek temporal del bloque grande mientras corre el tráiler
+    const { visible: infoVisible, reveal: revealInfo } = useTrailerPeek(
+        mode === 'playing',
+        { pointerDown: true }
+    );
+    const showInfo = mode === 'idle' || (mode === 'playing' && infoVisible);
+
+    // ── Icono fugaz de feedback al tocar ────────────────────────────────────
+    const [feedbackType, setFeedbackType] = useState<'pause' | 'play' | null>(null);
+    const feedbackTimerRef = useRef<number | null>(null);
+
+    // ── Aviso único "Toca para pausar" ──────────────────────────────────────
+    const [showHint, setShowHint] = useState(false);
+    const hintTimerRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        if (mode !== 'playing') return;
+        if (typeof localStorage === 'undefined') return;
+        if (localStorage.getItem(TRAILER_HINT_KEY)) return;
+        localStorage.setItem(TRAILER_HINT_KEY, '1');
+        setShowHint(true);
+        hintTimerRef.current = window.setTimeout(() => setShowHint(false), 2500);
+    }, [mode]);
+
+    useEffect(() => () => {
+        if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+        if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
+    }, []);
+
+    const onHeroClick = (e: React.MouseEvent) => {
+        if (swiped.current) { swiped.current = false; return; }
+        if ((e.target as HTMLElement).closest('button, a, [data-jfp-nav]')) {
+            revealInfo();
+            return;
+        }
+        if (!onToggleTrailer) return;
+        // El icono solo tiene sentido con el tráiler en marcha: en idle el
+        // toque lo vuelve a arrancar (lo decide el ViewModel).
+        if (isTrailerActive) {
+            const icon: 'pause' | 'play' = isPaused ? 'play' : 'pause';
+            setFeedbackType(icon);
+            if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+            feedbackTimerRef.current = window.setTimeout(() => {
+                setFeedbackType(null);
+                feedbackTimerRef.current = null;
+            }, 700);
+        }
+        onToggleTrailer();
     };
 
     if (!slide) return null;
 
-    // Las mismas tres navegaciones que el hero de escritorio: el logo lleva a
-    // la ficha, la temporada a la suya y el episodio al que ibas.
     const goDetail = () => {
         if (slide.kind === 'movie') navigate({ page: 'movie', movieId: slide.id });
         else navigate({ page: 'show', showId: slide.id });
@@ -100,37 +175,44 @@ export function MobileHero({
     };
 
     const isContinue = slide.type === 'continue';
-    const heroGenres = cleanGenres(slide.genres).slice(0, 3);
 
-    // El Backdrop alimenta la seed del dynamic color con lo que se ve, así
-    // que el tema (y con él la píldora de navegación) toma el color de esta
-    // misma imagen. Usamos el backdrop si estamos en horizontal o en un
-    // dispositivo con una proporción más ancha (ej. iPad vertical).
     const image = useBackdrop ? (slide.backdrop || slide.poster) : (slide.poster || slide.backdrop);
-
-    const isTrailerActive = trailerState === 'transitioning' || trailerState === 'playing';
 
     const side = tablet ? 32 : 20;
     const topPad = short ? 44 : 64;
     const gap = !landscape ? 12 : (short ? 8 : (tablet ? 18 : 14));
-    const logoMax = !landscape ? 'min(17vh, 102px)' : (short ? 'min(24vh, 66px)' : (tablet ? 'min(17vh, 123px)' : 'min(14vh, 85px)'));
-    const logoMaxWidth = !landscape ? (tablet ? 'min(55vw, 272px)' : 'min(72vw, 272px)') : (tablet ? 'min(60vw, 374px)' : 'min(66vw, 272px)');
-    // Hueco inferior de la píldora: solo cuando el hero ocupa el alto entero
-    // (apaisado), que es cuando la píldora flota sobre su borde.
+    // Tamaño del logo en reposo. NO depende del modo a propósito: si encogiera
+    // al arrancar el tráiler, el bloque perdería altura de golpe y el play
+    // daría un salto (el contenido está anclado abajo). El asomo discreto
+    // mientras el vídeo corre se hace con un `scale`, que no altera el flujo.
+    // Ya de por sí es un 20 % menor que antaño: con el bloque completo el logo
+    // se comía el sitio en pantallas pequeñas.
+    const logoMax = !landscape ? 'min(13.5vh, 82px)' :
+        (short ? 'min(19vh, 53px)' : (tablet ? 'min(13.5vh, 98px)' : 'min(11vh, 68px)'));
+    const logoMaxWidth = !landscape ?
+        (tablet ? 'min(44vw, 218px)' : 'min(58vw, 218px)') :
+        (tablet ? 'min(48vw, 299px)' : 'min(53vw, 218px)');
+    const logoScale = mode === 'playing' ? 0.5 : 1;
     const bottomNavPad = landscape ? `var(${NAV_BOTTOM_VAR}, 24px) + ` : '';
+
+    // Metadatos de una línea para el bloque compacto en pausa
+    const pauseMeta = [
+        slide.year || null,
+        slide.officialRating || null,
+        slide.communityRating != null ? `★ ${slide.communityRating.toFixed(1)}` : null
+    ].filter(Boolean).join(' · ');
+
+    const easing = 'cubic-bezier(0.25, 1, 0.5, 1)';
+    const transition = `opacity 500ms ${easing}, transform 550ms ${easing}`;
 
     return (
         <section
             onTouchStart={onTouchStart}
             onTouchEnd={onTouchEnd}
+            onClick={onToggleTrailer ? onHeroClick : undefined}
             style={{
                 position: 'relative',
                 height: '100%',
-                // A sangre: el body lleva reservado el hueco del rail (tablet)
-                // y el safe-area, y aquí se devuelve para que el fondo del hero
-                // (degradados, viñeta) llegue al borde. La IMAGEN se recorta
-                // al área útil desde Backdrop, alineada con el contenido. El
-                // lado derecho no se toca, así que no hay desbordamiento.
                 marginLeft: 'calc(-1 * var(--jfp-nav-left, 0px))',
                 width: 'calc(100% + var(--jfp-nav-left, 0px))',
                 overflow: 'hidden',
@@ -147,9 +229,8 @@ export function MobileHero({
                 vignette={0.2}
                 sharp
                 bgPosY={!useBackdrop ? '60%' : 'center'}
+                bottomFade={landscape || !isTrailerActive}
             />
-
-            {/* Video del trailer de fondo con fundido suave al activarse */}
             {trailerSource && isTrailerActive && (
                 <HeroTrailerVideo
                     source={trailerSource}
@@ -159,7 +240,75 @@ export function MobileHero({
                 />
             )}
 
-            {/* Velo inferior suave para lectura de textos */}
+            {/* Degradado inferior suavizado para portrait+trailer: el hero mide
+                solo el 40% de pantalla, así que el degradado estándar queda muy
+                comprimido y se ve como un salto brusco. Este cubre toda la altura
+                con una transición más gradual. Va después del vídeo para quedar
+                por encima en el DOM y ser visible. */}
+            {!landscape && isTrailerActive && (
+                <div style={{
+                    position: 'absolute',
+                    inset: 0,
+                    background: 'linear-gradient(to bottom, transparent 20%, rgba(0,0,0,0.05) 38%, rgba(0,0,0,0.22) 55%, rgba(0,0,0,0.58) 73%, rgba(0,0,0,0.86) 88%, #000 100%)',
+                    pointerEvents: 'none'
+                }} />
+            )}
+
+            {/* Icono fugaz de pausa/play al tocar */}
+            {feedbackType && (
+                <div style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    width: 56,
+                    height: 56,
+                    borderRadius: '50%',
+                    background: 'rgba(0,0,0,0.5)',
+                    backdropFilter: 'blur(4px)',
+                    WebkitBackdropFilter: 'blur(4px)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    pointerEvents: 'none',
+                    animation: 'jfp-trailer-fb 0.7s ease-out forwards',
+                    zIndex: 10
+                }}>
+                    {feedbackType === 'pause' ? (
+                        <svg viewBox='0 0 24 24' width={22} height={22} fill='white' aria-hidden='true'>
+                            <rect x='6' y='4' width='4' height='16' rx='1' />
+                            <rect x='14' y='4' width='4' height='16' rx='1' />
+                        </svg>
+                    ) : (
+                        <svg viewBox='0 0 24 24' width={22} height={22} fill='white' aria-hidden='true'>
+                            <polygon points='7,4 20,12 7,20' />
+                        </svg>
+                    )}
+                </div>
+            )}
+
+            {/* Aviso único "Toca para pausar" */}
+            {showHint && (
+                <div style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    background: 'rgba(0,0,0,0.58)',
+                    backdropFilter: 'blur(8px)',
+                    WebkitBackdropFilter: 'blur(8px)',
+                    color: 'rgba(255,255,255,0.92)',
+                    padding: '7px 16px',
+                    borderRadius: 20,
+                    fontSize: 13,
+                    letterSpacing: 0.1,
+                    pointerEvents: 'none',
+                    whiteSpace: 'nowrap',
+                    animation: 'jfp-fade-in 0.4s ease-out both',
+                    zIndex: 9
+                }}>
+                    {globalize.translate('TapToPause') || 'Toca para pausar'}
+                </div>
+            )}
 
             <div style={{
                 position: 'absolute',
@@ -174,46 +323,30 @@ export function MobileHero({
                 transform: contentTranslateY ? `translateY(${contentTranslateY}px)` : undefined,
                 pointerEvents: (contentOpacity !== undefined && contentOpacity < 0.2) ? 'none' : 'auto',
                 willChange: 'opacity, transform',
-                // El contenido se queda dentro de lo que la navegación deja
-                // libre: arriba la barra superior (logo + avatar), abajo la
-                // píldora y a la izquierda el rail en tablet.
                 padding: `calc(${topPad}px + env(safe-area-inset-top, 0px))`
                     + ` calc(${side}px + env(safe-area-inset-right, 0px))`
                     + ` calc(${bottomNavPad}${short ? -24 : (tablet ? 12 : -28)}px)`
                     + ` calc(${side}px + var(${NAV_LEFT_VAR}, 0px))`
-            }}
-            >
-                {/* Contenido superior: géneros + logo/título. Se oculta cuando
-                    el trailer está activo para no tapar el vídeo. */}
+            }}>
+
+                {/* ── BLOQUE GRANDE: idle + peek en playing ───────────────── */}
                 <div
                     key={slide.id}
                     style={{
-                        display: 'flex',
+                        display: mode === 'paused' ? 'none' : 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         minHeight: 0,
                         maxWidth: '100%',
                         gap: !landscape ? 12 : (short ? 8 : (tablet ? 16 : 12)),
-                        animation: 'jfp-fade-in 0.45s ease-out both',
-                        // Cuando el trailer está activo, se encoge y desvanece;
-                        // al cambiar de slide vuelve a su estado original.
-                        opacity: isTrailerActive ? 0 : 1,
-                        transform: isTrailerActive ? 'translateY(8px) scale(0.92)' : 'none',
-                        transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1), transform 550ms cubic-bezier(0.25, 1, 0.5, 1)',
-                        pointerEvents: isTrailerActive ? 'none' : 'auto',
+                        animation: mode === 'idle' ? 'jfp-fade-in 0.45s ease-out both' : undefined,
+                        opacity: showInfo ? 1 : 0,
+                        transform: showInfo ? 'none' : 'translateY(8px) scale(0.92)',
+                        transition,
+                        pointerEvents: showInfo ? 'auto' : 'none',
                         willChange: 'opacity, transform'
                     }}
                 >
-                    {heroGenres.length > 0 && (
-                        <HeroGenres
-                            genres={heroGenres}
-                            navigate={navigate}
-                            fontSize={13}
-                            marginBottom={0}
-                            justifyContent='center'
-                        />
-                    )}
-
                     <TextButton
                         onClick={goDetail}
                         label={slide.title}
@@ -230,7 +363,11 @@ export function MobileHero({
                                     width: 'auto',
                                     height: 'auto',
                                     objectFit: 'contain',
-                                    filter: 'drop-shadow(0 3px 24px rgba(0, 0, 0, 0.6))'
+                                    filter: 'drop-shadow(0 3px 24px rgba(0, 0, 0, 0.6))',
+                                    // El asomo en reproducción encoge el logo sin
+                                    // tocar su caja: así el play no se mueve.
+                                    transform: `scale(${logoScale})`,
+                                    transition: `transform 550ms ${easing}`
                                 }}
                             />
                         ) : (
@@ -248,16 +385,12 @@ export function MobileHero({
                                 display: '-webkit-box',
                                 WebkitLineClamp: 3,
                                 WebkitBoxOrient: 'vertical'
-                            }}
-                            >
+                            }}>
                                 {slide.title}
                             </h1>
                         )}
                     </TextButton>
 
-                    {/* T·E del capítulo que se está viendo. Era solo texto
-                        plano en táctil; ahora navega a la temporada y al
-                        episodio, igual que el hero de escritorio. */}
                     {isContinue && slide.season != null && (
                         <div style={{
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -280,49 +413,93 @@ export function MobileHero({
                     )}
                 </div>
 
-                {/* Botón circular de reproducir + menú de opciones. El botón
-                    se vuelve semitransparente durante el trailer para no
-                    distraer; el menú desaparece completamente. */}
-                <div style={{
-                    position: 'relative',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '100%'
-                }}>
-                    {/* El PlayBtn mantiene su propia opacidad reducida durante
-                        el trailer para que se vea el vídeo de fondo. */}
+                {/* ── PLAY + MORE: idle + playing ─────────────────────────── */}
+                {mode !== 'paused' && (
                     <div style={{
-                        opacity: isTrailerActive ? 0.35 : 1,
-                        transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)'
+                        position: 'relative',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '100%'
                     }}>
+                        <div style={{
+                            opacity: mode === 'playing' ? 0.35 : 1,
+                            transition: `opacity 500ms ${easing}`
+                        }}>
+                            <PlayBtn
+                                size={tablet ? 96 : 80}
+                                onClick={onPlay}
+                                progress={isContinue ? slide.progress : null}
+                                label={globalize.translate(isContinue ? 'ContinueWatching' : 'Play')}
+                            />
+                        </div>
+                        <div style={{
+                            position: 'absolute',
+                            left: `calc(50% + ${(tablet ? 96 : 80) / 2 + 16}px)`,
+                            opacity: mode === 'idle' ? 1 : 0,
+                            pointerEvents: mode === 'idle' ? 'auto' : 'none',
+                            transition: `opacity 500ms ${easing}`
+                        }}>
+                            <MoreButton
+                                id={slide.id} size={18} type={slide.kind as any} itemTitle={slide.title}
+                                queueSubtitle={String(slide.year)}
+                                queuePoster={slide.poster}
+                            />
+                        </div>
+                    </div>
+                )}
+
+                {/* ── BLOQUE COMPACTO: paused ──────────────────────────────── */}
+                {mode === 'paused' && (
+                    <div style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 20,
+                        animation: 'jfp-fade-in 0.35s ease-out both'
+                    }}>
+                        {/* Logo centrado */}
+                        <TextButton onClick={goDetail} label={slide.title}>
+                            {slide.logo ? (
+                                <img
+                                    src={slide.logo}
+                                    alt={slide.title}
+                                    decoding='async'
+                                    style={{
+                                        maxWidth: logoMaxWidth,
+                                        maxHeight: logoMax,
+                                        width: 'auto',
+                                        height: 'auto',
+                                        objectFit: 'contain',
+                                        filter: 'drop-shadow(0 3px 24px rgba(0,0,0,0.6))',
+                                        display: 'block'
+                                    }}
+                                />
+                            ) : (
+                                <span style={{
+                                    fontFamily: T.ui,
+                                    fontSize: !landscape ? 'clamp(20px, 6vw, 32px)' : (short ? 'clamp(24px, 5vh, 34px)' :
+                                        (tablet ? 'clamp(40px, 6vw, 72px)' : 'clamp(30px, 9vw, 46px)')),
+                                    fontWeight: 300,
+                                    letterSpacing: -0.5,
+                                    textShadow: '0 2px 24px rgba(0,0,0,0.5)'
+                                }}>
+                                    {slide.title}
+                                </span>
+                            )}
+                        </TextButton>
+
+                        {/* Play centrado al 100% */}
                         <PlayBtn
                             size={tablet ? 96 : 80}
                             onClick={onPlay}
-                            progress={isContinue ? (slide as any).progress ?? null : null}
+                            progress={isContinue ? slide.progress : null}
                             label={globalize.translate(isContinue ? 'ContinueWatching' : 'Play')}
                         />
                     </div>
-                    {/* Menú de tres puntos: en absoluto a la derecha del PlayBtn
-                        para no desplazarlo del centro. Se oculta en el trailer. */}
-                    <div style={{
-                        position: 'absolute',
-                        left: `calc(50% + ${(tablet ? 96 : 80) / 2 + 16}px)`,
-                        opacity: isTrailerActive ? 0 : 1,
-                        pointerEvents: isTrailerActive ? 'none' : 'auto',
-                        transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)'
-                    }}>
-                        <MoreButton
-                            id={slide.id} size={18} type={slide.kind as any} itemTitle={slide.title}
-                            queueSubtitle={String(slide.year)}
-                            queuePoster={slide.poster}
-                        />
-                    </div>
-                </div>
+                )}
 
-                {/* Puntos del carrusel: último en la columna, nunca encima del
-                    play (antes iban en absoluto y se pisaban en pantallas
-                    cortas). Se ocultan cuando el trailer está activo. */}
+                {/* ── PUNTOS DEL CARRUSEL: solo en idle ───────────────────── */}
                 {slides.length > 1 && (
                     <div style={{
                         display: 'flex',
@@ -330,14 +507,11 @@ export function MobileHero({
                         alignItems: 'center',
                         justifyContent: 'center',
                         marginBottom: !landscape ? -16 : 0,
-                        opacity: isTrailerActive ? 0 : 1,
-                        pointerEvents: isTrailerActive ? 'none' : 'auto',
-                        transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)'
-                    }}
-                    >
+                        opacity: mode === 'idle' ? 1 : 0,
+                        pointerEvents: mode === 'idle' ? 'auto' : 'none',
+                        transition: `opacity 500ms ${easing}`
+                    }}>
                         {slides.map((s, i) => (
-                            // El punto se ve fino, pero el botón que lo lleva
-                            // mide 24px de alto: en táctil hay que poder darle.
                             <button
                                 key={s.id}
                                 onClick={() => goSlide(i)}
@@ -360,8 +534,7 @@ export function MobileHero({
                                         'var(--md-sys-color-primary, #fff)' :
                                         'var(--md-sys-color-outline-variant, rgba(255,255,255,0.32))',
                                     transition: 'width .4s cubic-bezier(.65,0,.35,1), background .3s'
-                                }}
-                                />
+                                }} />
                             </button>
                         ))}
                     </div>

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import globalize from 'lib/globalize';
 import { useWatched } from '../../../../domain/bridge/useWatched';
 import { useSession } from '../../../../domain/bridge/useSession';
@@ -10,7 +11,7 @@ type Props = { movie: MovieLike; size?: number; badge?: boolean };
 // "Visto" para películas. En sesión Jellyfin marca en el server; el
 // store local se hidrata desde getMovie() y da feedback inmediato al
 // toggle (revierte si el server falla).
-export function MovieWatchedButton({ movie, size = 18, badge = false }: Props) {
+export const MovieWatchedButton = memo(function MovieWatchedButtonBase({ movie, size = 18, badge = false }: Props) {
     const [w, toggle] = useWatched(movieKey(movie.id));
     const { session } = useSession();
     // Sin sesión el estado del server (movie.watched) no cambia con los
@@ -30,5 +31,5 @@ export function MovieWatchedButton({ movie, size = 18, badge = false }: Props) {
             ariaLabel={globalize.translate(complete ? 'MarkMovieAsUnwatched' : 'MarkMovieAsWatched')}
         />
     );
-}
+});
 

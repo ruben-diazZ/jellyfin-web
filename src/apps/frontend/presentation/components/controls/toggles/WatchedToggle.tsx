@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import globalize from 'lib/globalize';
 import { useWatchedToggle } from '../useWatchedToggle';
 import { WatchedToggleIcon } from './WatchedToggleIcon';
@@ -15,7 +16,7 @@ type Props = {
 
 // Componente genérico para alternar el estado "visto" conectando
 // `useWatchedToggle` con `WatchedToggleIcon`.
-export function WatchedToggle({
+export const WatchedToggle = memo(function WatchedToggleBase({
     active,
     applyLocal,
     serverId,
@@ -41,4 +42,4 @@ export function WatchedToggle({
             ariaLabel={ariaLabel ?? globalize.translate(active ? 'MarkAsUnwatched' : 'MarkAsWatched')}
         />
     );
-}
+});

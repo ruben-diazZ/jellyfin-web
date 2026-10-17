@@ -35,6 +35,7 @@ function render() {
 describe('ScrollHint', () => {
     beforeEach(() => {
         document.documentElement.className = '';
+        Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
     });
 
     afterEach(() => {
@@ -44,12 +45,28 @@ describe('ScrollHint', () => {
         host = null;
         document.documentElement.className = '';
         document.getElementById('jfp-m3-tokens')?.remove();
+        Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true });
     });
 
     it('desktop: se pinta', () => {
         document.documentElement.classList.add('layout-desktop');
         render();
         expect(host?.textContent).toContain('Episodios');
+    });
+
+    it('desktop: se desvanece al pasar de 80 px de scroll', () => {
+        document.documentElement.classList.add('layout-desktop');
+        render();
+
+        const hint = host?.firstElementChild as HTMLElement;
+        expect(hint.style.opacity).toBe('1');
+
+        Object.defineProperty(window, 'scrollY', { value: 120, configurable: true, writable: true });
+        act(() => {
+            window.dispatchEvent(new Event('scroll'));
+        });
+
+        expect(hint.style.opacity).toBe('0');
     });
 
     for (const layout of ['layout-mobile', 'layout-tablet']) {

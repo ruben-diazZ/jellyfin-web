@@ -4,35 +4,32 @@ import { T } from '../theme/tokens';
 import { formatEpisodeCode, formatDateLong, formatRemainingCompact } from '../utils/format';
 import { findSeason, type Show, type Season, type Episode } from '../../domain/models';
 import { useWatched } from '../../domain/bridge/useWatched';
-import { HeroFrame, HeroMeta } from '../components/layout/DetailHero';
+import { HeroFrame, HeroMeta, HeroSynopsis } from '../components/layout/DetailHero';
 import {
-    DetailBody, DetailColumns, DetailRow, DetailStatus, DetailTable, SectionLabel
+    DetailBody, DetailRow, DetailStatus, DetailTable, DetailTabs, SectionLabel,
+    type DetailTab
 } from '../components/layout/DetailSections';
 import { Nav } from '../components/layout/Nav';
 import { buildShowBreadcrumbs } from '../utils/breadcrumbs';
-import { ScrollHint } from '../components/layout/ScrollHint';
 import { HeroActionsRow, HeroPlayButton } from '../components/layout/HeroActions';
-import { PlayBtn } from '../components/controls/buttons/PlayBtn';
 import { MyListButton } from '../components/controls/buttons/MyListButton';
 import { usePlayer } from '../components/player/PlayerProvider';
 import { MoreButton } from '../components/controls/buttons/MoreButton';
-import { useItemContextMenu } from '../components/controls/useItemContextMenu';
-import { FavButton } from '../components/controls/buttons/FavButton';
-import { WatchedButton } from '../components/controls/toggles/WatchedButton';
 import { DetailPageShell } from '../components/layout/DetailPageShell';
-import { DetailOverviewSection } from '../components/layout/DetailOverviewSection';
+import { CastList } from '../components/cast/CastList';
+import { EpisodeCarousel } from '../components/cards/EpisodeCarousel';
+import { Similar } from '../components/similar/Similar';
+import { LazySection } from '../components/layout/LazySection';
 import { RuntimeDisplay } from '../components/media/RuntimeDisplay';
-import { useMobilePortrait, useResponsive, useShortViewport } from '../theme/responsive';
 import type { Navigate } from '../../app/router';
 import { episodeKey } from '../../domain/stores';
 import { ticksFromProgress } from '../../domain/player/format';
+import { useDetailHeroHeader } from '../hooks/useDetailHeroHeader';
 import { useLeaveWhen, useShowEntity } from '../hooks/useDetailEntity';
 
 type PageProps = { showId: string; seasonN: number; epN: number; navigate: Navigate };
 
 export function EpisodePage({ showId, seasonN, epN, navigate }: PageProps) {
-    const isMobilePortrait = useMobilePortrait();
-
     const { item: show, error } = useShowEntity(showId, navigate);
     const season = show ? findSeason(show, seasonN) : null;
     const ep = season ? season.episodes.find((e) => e.n === epN) : null;
@@ -46,13 +43,9 @@ export function EpisodePage({ showId, seasonN, epN, navigate }: PageProps) {
         // Serie cargada pero temporada/episodio inexistentes en la URL.
         return null;
     }
-    const nextEp = season.episodes.find((e) => e.n === epN + 1);
     return (
-        <DetailPageShell
-            hero={<EpisodeHero show={show} season={season} ep={ep} navigate={navigate} />}
-            style={{ background: isMobilePortrait ? '#000' : undefined }}
-        >
-            <EpisodeDetail show={show} season={season} ep={ep} nextEp={nextEp} navigate={navigate} />
+        <DetailPageShell hero={<EpisodeHero show={show} season={season} ep={ep} navigate={navigate} />}>
+            <EpisodeDetail show={show} season={season} ep={ep} navigate={navigate} />
         </DetailPageShell>
     );
 }
@@ -63,9 +56,6 @@ function EpisodeHero({
     show: Show; season: Season; ep: Episode; navigate: Navigate;
 }) {
     const { play, prewarm } = usePlayer();
-    const r = useResponsive();
-    const short = useShortViewport();
-    const isMobilePortrait = useMobilePortrait();
     // El tick del Nav escribe en el store local; leerlo aquí mantiene el play
     // en sincronía al instante (sin esperar a que se recargue la serie).
     const [localWatched] = useWatched(episodeKey(show.id, season.n, ep.n));
@@ -87,26 +77,35 @@ function EpisodeHero({
             startTicks: ep.watched < 1 ? ticksFromProgress(ep.runtime, ep.watched) : undefined
         });
     };
-    // Menú contextual sobre el hero: el mismo que el MoreButton visible, pero
-    // se invoca con clic derecho sin tocar el botón.
-    const ctx = useItemContextMenu({
-        id: ep.jfId ?? episodeKey(show.id, season.n, ep.n),
-        type: 'episode',
-        itemTitle: ep.title ?? `${show.title} · E${ep.n}`,
-        queueSubtitle: `${show.title} · ${formatEpisodeCode(season.n, ep.n)}`,
-        queuePoster: ep.thumb ?? show.poster
+    const {
+        r, short, isMobilePortrait, ctx, frameProps
+    } = useDetailHeroHeader({
+        // En vertical manda `poster`. Para un episodio eso es su fotograma, no
+        // la carátula de la serie: con el póster de la serie el hero del
+        // episodio enseñaba la imagen equivocada. El póster queda solo como
+        // último recurso si el capítulo no tiene ninguna imagen.
+        poster: ep.thumbHD || ep.thumb || show.poster,
+        backdrop: ep.thumbHD || ep.thumb || '',
+        // El menú contextual del hero es el mismo que el MoreButton visible,
+        // pero se invoca con clic derecho sin tocar el botón.
+        contextMenu: {
+            id: ep.jfId ?? episodeKey(show.id, season.n, ep.n),
+            type: 'episode',
+            itemTitle: ep.title ?? `${show.title} · E${ep.n}`,
+            queueSubtitle: `${show.title} · ${formatEpisodeCode(season.n, ep.n)}`,
+            queuePoster: ep.thumb ?? show.poster
+        },
+        mobileBackdropHeight: 'calc(var(--jfp-viewport-h, 100vh) * 0.55)',
+        scrollHint: globalize.translate('HeaderDetails')
     });
     return (
         <HeroFrame
+            {...frameProps}
             // El fondo es el fotograma del propio episodio: nítido y sin
             // degradado extra en desktop, pero en móvil pide uno oscuro para los botones.
             scrim={isMobilePortrait ? 1 : 0}
-            height={isMobilePortrait ? 'calc(var(--jfp-viewport-h, 100vh) * 70 / 100)' : undefined}
-            backdropHeight={isMobilePortrait ? 'calc(var(--jfp-viewport-h, 100vh) * 0.55)' : undefined}
             pos='Inferior'
             pad={isMobilePortrait ? '0 24px 0' : '0 56px 100px'}
-            backdrop={ep.thumbHD || ep.thumb || ''}
-            onContextMenu={ctx.onContextMenu}
             nav={
                 <Nav
                     navigate={navigate}
@@ -115,7 +114,6 @@ function EpisodeHero({
                     actionData={ep.jfId ? { type: 'episode', id: ep.jfId } : undefined}
                 />
             }
-            footer={isMobilePortrait ? null : <ScrollHint label={globalize.translate('HeaderDetails')} />}
         >
             <div style={{
                 display: 'flex', flexDirection: 'column',
@@ -149,16 +147,27 @@ function EpisodeHero({
                     {ep.title}
                 </h1>
 
+                {/* Sin badges técnicos: el "1080p · HEVC · SDR" ya está en la
+                    fila Video de la pestaña DETALLES, como en películas y series. */}
                 <HeroMeta
                     items={[
-                        ep.runtime != null ? <RuntimeDisplay runtime={ep.runtime} autoCycle>{`${ep.runtime} min`}</RuntimeDisplay> : null,
+                        ep.runtime != null ? <RuntimeDisplay runtime={ep.runtime} autoCycle>{globalize.translate('ValueMinutes', ep.runtime)}</RuntimeDisplay> : null,
                         ep.date ? formatDateLong(ep.date) : null
                     ]}
-                    badges={ep.mediaBadges}
-                    badgeSize={r.touch ? 'sm' : 'md'}
                     align='center'
                     color='rgba(255,255,255,0.75)'
                     marginTop={short ? 8 : 12}
+                />
+
+                {/* Dos líneas y puntos para desplegarla, igual que en el resto
+                    de fichas. Se usa la sinopsis del episodio, no la de la
+                    temporada, que es la que habla del capítulo. */}
+                <HeroSynopsis
+                    text={ep.synopsis}
+                    maxWidth={r.touch ? 'min(78vw, 325px)' : 520}
+                    align='center'
+                    fontSize={r.touch ? 13 : 14}
+                    marginTop={short ? 10 : r.touch ? 12 : 20}
                 />
 
                 <HeroActionsRow
@@ -192,29 +201,42 @@ function EpisodeHero({
 }
 
 function EpisodeDetail({
-    show, season, ep, nextEp, navigate
+    show, season, ep, navigate
 }: {
-    show: Show; season: Season; ep: Episode; nextEp?: Episode; navigate: Navigate;
+    show: Show; season: Season; ep: Episode; navigate: Navigate;
 }) {
-    return (
-        <DetailBody>
-            {/* Una sola columna en táctil: dos columnas en un móvil dejaban
-                los datos técnicos en una franja de ~100px con los valores
-                partidos en cuatro líneas o cortados.
-                minmax(0,…): sin él los tracks 1fr valen minmax(auto,1fr) y su
-                mínimo es el min-content del hijo (la fila de reparto, muy
-                ancha) → la rejilla se desborda y en pantalla completa el
-                sobrante se ve como una columna negra a la derecha. */}
-            <DetailColumns>
-                <DetailOverviewSection
-                    synopsis={`${show.title} — Temporada ${season.n}, episodio ${ep.n}: «${ep.title}». ${season.synopsis ?? ''}`}
-                    cast={show.cast}
-                    castLabel={globalize.translate('HeaderCastAndCrew')}
-                    navigate={navigate}
-                />
-
-                <div>
-                    <SectionLabel>{globalize.translate('HeaderTechnicalInfo')}</SectionLabel>
+    const tabs: DetailTab[] = [
+        // Capítulos primero: es lo que se busca al abrir un episodio. Después
+        // reparto, datos y similares, igual que en el resto de fichas.
+        {
+            id: 'episodes',
+            label: globalize.translate('Episodes'),
+            content: (
+                <>
+                    <SectionLabel>{globalize.translate('ValueSeason', season.n)}</SectionLabel>
+                    {/* Un carril normal que empieza por el primer capítulo;
+                        el abierto va marcado por si se llega a él al deslizar. */}
+                    <EpisodeCarousel
+                        show={show} season={season} navigate={navigate}
+                        activeN={ep.n}
+                    />
+                </>
+            )
+        },
+        ...(show.cast.length > 0 ?
+            [{
+                id: 'cast',
+                label: globalize.translate('HeaderCast'),
+                content: <CastList cast={show.cast} navigate={navigate} label={null} />
+            }] :
+            []),
+        {
+            id: 'details',
+            label: globalize.translate('HeaderDetails'),
+            // La tabla no se estira a todo el ancho: con líneas de 1900px los
+            // valores se separaban demasiado de su etiqueta.
+            content: (
+                <div style={{ maxWidth: 620 }}>
                     <DetailTable>
                         {(ep.director || show.directors) && (
                             <DetailRow label={globalize.translate('Director')}>
@@ -234,7 +256,7 @@ function EpisodeDetail({
                         {ep.runtime != null && (
                             <DetailRow label={globalize.translate('LabelRuntimeMinutes')}>
                                 <RuntimeDisplay runtime={ep.runtime}>
-                                    {`${ep.runtime} min`}
+                                    {globalize.translate('ValueMinutes', ep.runtime)}
                                 </RuntimeDisplay>
                             </DetailRow>
                         )}
@@ -250,82 +272,24 @@ function EpisodeDetail({
                             <DetailRow label={globalize.translate('Studio')}>{show.studio}</DetailRow>
                         )}
                     </DetailTable>
-
-                    {nextEp && (
-                        <div style={{ marginTop: 56 }}>
-                            <SectionLabel>{globalize.translate('Next')}</SectionLabel>
-                            <div
-                                onClick={() => navigate({
-                                    page: 'episode', showId: show.id, seasonN: season.n, epN: nextEp.n
-                                })}
-                                style={{
-                                    borderRadius: 6, overflow: 'hidden',
-                                    border: `1px solid ${T.hairline}`, cursor: 'pointer'
-                                }}
-                                className='jfp-hoverlift'
-                            >
-                                <div style={{ aspectRatio: '16/9', position: 'relative', overflow: 'hidden' }}>
-                                    <div style={{
-                                        position: 'absolute', inset: 0,
-                                        backgroundImage: `url(${nextEp.thumbHD || nextEp.thumb || ''})`,
-                                        backgroundSize: 'cover', backgroundPosition: 'center',
-                                        filter: 'blur(12px)', transform: 'scale(1.25)'
-                                    }} />
-                                    <div style={{
-                                        position: 'absolute', inset: 0,
-                                        background: 'linear-gradient(to top, rgba(0,0,0,0.85), transparent 50%)'
-                                    }} />
-                                    <div style={{
-                                        position: 'absolute', inset: 0,
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                    }}>
-                                        <NextEpPlay
-                                            id={episodeKey(show.id, season.n, nextEp.n)}
-                                            dataWatched={nextEp.watched}
-                                        />
-                                    </div>
-                                    <div
-                                        onClick={(e) => e.stopPropagation()}
-                                        style={{
-                                            position: 'absolute', right: 12, bottom: 10,
-                                            display: 'flex', alignItems: 'center', gap: 6
-                                        }}
-                                    >
-                                        <FavButton id={episodeKey(show.id, season.n, nextEp.n)} size={15} />
-                                        <WatchedButton
-                                            id={episodeKey(show.id, season.n, nextEp.n)}
-                                            serverId={nextEp.jfId} size={15}
-                                        />
-                                    </div>
-                                    <div style={{
-                                        position: 'absolute', left: 16, bottom: 12,
-                                        fontFamily: T.ui, fontSize: 22
-                                    }}>
-                                        {formatEpisodeCode(season.n, nextEp.n).split(' ')[1]} · {nextEp.title}
-                                    </div>
-                                </div>
-                                <div style={{
-                                    padding: '12px 16px', fontSize: 12, color: T.dim,
-                                    display: 'flex', justifyContent: 'space-between'
-                                }}>
-                                    <span>{nextEp.runtime} min</span>
-                                    <span>
-                                        {nextEp.date
-                      && formatDateLong(nextEp.date)}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    )}
                 </div>
-            </DetailColumns>
+            )
+        },
+        {
+            id: 'more',
+            label: globalize.translate('HeaderMoreLikeThis'),
+            content: (
+                <LazySection>
+                    <Similar currentId={show.id} navigate={navigate} showHeading={false} />
+                </LazySection>
+            )
+        }
+    ];
+
+    return (
+        <DetailBody>
+            <DetailTabs key={`${show.id}-${season.n}-${ep.n}`} tabs={tabs} />
         </DetailBody>
     );
 }
 
-// Play de la tarjeta "siguiente episodio": el estado visto sale del store
-// local para que el tick de al lado lo actualice al instante.
-function NextEpPlay({ id, dataWatched }: { id: string; dataWatched: number }) {
-    const [local] = useWatched(id);
-    return <PlayBtn size={52} watched={local || dataWatched >= 1} />;
-}

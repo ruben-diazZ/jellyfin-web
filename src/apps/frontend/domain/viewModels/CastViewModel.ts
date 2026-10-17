@@ -13,7 +13,7 @@ import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
 import {
     JELLYFIN_CAST_NAMESPACE, loadCastSender, type CastSession
-} from '../../data/cast/castSender';
+} from '../../data/cast';
 import { logger } from '../logger';
 
 type CastState = 'unavailable' | 'disconnected' | 'connecting' | 'connected';

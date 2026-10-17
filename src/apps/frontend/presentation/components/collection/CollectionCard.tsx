@@ -3,6 +3,7 @@ import { COLLECTION_STYLES } from '../../../domain/stores';
 import { imageUrl } from '../../../domain/api';
 import { ListCardMenu, type ListMenuHandle } from '../controls/menus/ListCardMenu';
 import { useSelectionMode } from '../controls/useSelectionMode';
+import { PosterFrame } from '../cards/PosterFrame';
 import { SelectionMark } from '../cards/SelectionMark';
 import type { SelectableItem } from '../../../domain/viewModels/SelectionViewModel';
 
@@ -87,107 +88,90 @@ export function CollectionCard({
             style={{
                 position: 'relative',
                 width: '100%',
-                aspectRatio: '2/3',
+                // El radio y el recorte viven ahora en `PosterFrame`, pero se
+                // repiten aquí porque la sombra de hover sigue el contorno del
+                // contenedor, no el del marco interior.
                 borderRadius: 6,
                 overflow: 'hidden',
                 cursor: 'pointer',
-                outline: sel.selected ? '3px solid #fff' : 'none',
-                outlineOffset: sel.selected ? -3 : undefined,
-                backgroundColor: customColor ?? (bgImage ? '#0f0f0f' : '#181818'),
                 boxShadow: hovered ? '0 12px 28px rgba(0,0,0,0.6)' : '0 4px 12px rgba(0,0,0,0.3)',
                 transition: 'box-shadow 0.25s ease',
                 ...style
             }}
         >
-            {/* Indicador de selección cuando el modo selección está activo */}
-            {sel.selecting && (
-                <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 3, pointerEvents: 'none' }}>
-                    <SelectionMark selected={sel.selected} />
-                </div>
-            )}
-            {/* Capa de fondo con foto (si no hay color sólido personalizado) */}
-            {!customColor && bgImage && (
-                <>
-                    <img
-                        src={bgImage}
-                        alt=''
-                        aria-hidden='true'
-                        style={{
-                            position: 'absolute',
-                            inset: 0,
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'cover'
-                        }}
-                    />
-                    {/* Gradiente oscuro solo si hay un logo o rótulo superpuesto */}
-                    {(customLogo != null || (!bgImage && customColor)) && (
-                        <div style={{
-                            position: 'absolute',
-                            inset: 0,
-                            background: 'linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.6) 100%)'
-                        }} />
-                    )}
-                </>
-            )}
-
-            {/* Sutil viñeta o degradado cuando hay color personalizado para dar profundidad */}
-            {customColor && (
-                <div style={{
-                    position: 'absolute',
-                    inset: 0,
-                    background: 'radial-gradient(circle at center, rgba(255,255,255,0.08) 0%, rgba(0,0,0,0.25) 100%)',
-                    pointerEvents: 'none'
-                }} />
-            )}
-
-            {/* Degradado si no hay ni color ni foto */}
-            {!customColor && !bgImage && (
-                <div style={{
-                    position: 'absolute',
-                    inset: 0,
-                    background: 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.02) 100%)'
-                }} />
-            )}
-
-            {/* Primer plano: si se definió un logo personalizado explícito, o si no hay carátula con foto */}
-            {customLogo ? (
-                <div style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'flex',
-                    alignItems: 'flex-end',
-                    justifyContent: 'flex-start',
-                    padding: '12px 14px',
-                    pointerEvents: 'none'
-                }}>
-                    <img
-                        src={customLogo}
-                        alt={title}
-                        style={{
-                            width: '75%',
-                            height: '45%',
-                            objectFit: 'contain',
-                            objectPosition: 'left bottom',
-                            filter: 'drop-shadow(0 2px 10px rgba(0,0,0,0.9))',
-                            pointerEvents: 'none'
-                        }}
-                    />
-                </div>
-            ) : (!bgImage || customColor) && (
-                <div style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'flex',
-                    alignItems: 'flex-end',
-                    justifyContent: 'flex-start',
-                    padding: '12px 14px',
-                    pointerEvents: 'none'
-                }}>
-                    {activeLogo ? (
+            <PosterFrame
+                selected={sel.selected}
+                style={{ background: customColor ?? (bgImage ? '#0f0f0f' : '#181818') }}
+            >
+                {/* Indicador de selección cuando el modo selección está activo */}
+                {sel.selecting && (
+                    <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 3, pointerEvents: 'none' }}>
+                        <SelectionMark selected={sel.selected} />
+                    </div>
+                )}
+                {/* Capa de fondo con foto (si no hay color sólido personalizado) */}
+                {!customColor && bgImage && (
+                    <>
                         <img
-                            src={activeLogo}
+                            src={bgImage}
+                            alt=''
+                            aria-hidden='true'
+                            loading='lazy'
+                            decoding='async'
+                            style={{
+                                position: 'absolute',
+                                inset: 0,
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover'
+                            }}
+                        />
+                        {/* Gradiente oscuro solo si hay un logo o rótulo superpuesto */}
+                        {(customLogo != null || (!bgImage && customColor)) && (
+                            <div style={{
+                                position: 'absolute',
+                                inset: 0,
+                                background: 'linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.6) 100%)'
+                            }} />
+                        )}
+                    </>
+                )}
+
+                {/* Sutil viñeta o degradado cuando hay color personalizado para dar profundidad */}
+                {customColor && (
+                    <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        background: 'radial-gradient(circle at center, rgba(255,255,255,0.08) 0%, rgba(0,0,0,0.25) 100%)',
+                        pointerEvents: 'none'
+                    }} />
+                )}
+
+                {/* Degradado si no hay ni color ni foto */}
+                {!customColor && !bgImage && (
+                    <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        background: 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.02) 100%)'
+                    }} />
+                )}
+
+                {/* Primer plano: si se definió un logo personalizado explícito, o si no hay carátula con foto */}
+                {customLogo ? (
+                    <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        alignItems: 'flex-end',
+                        justifyContent: 'flex-start',
+                        padding: '12px 14px',
+                        pointerEvents: 'none'
+                    }}>
+                        <img
+                            src={customLogo}
                             alt={title}
+                            loading='lazy'
+                            decoding='async'
                             style={{
                                 width: '75%',
                                 height: '45%',
@@ -197,51 +181,78 @@ export function CollectionCard({
                                 pointerEvents: 'none'
                             }}
                         />
-                    ) : (
-                        <span style={{
-                            color: '#fff',
-                            fontSize: 16,
-                            fontWeight: 700,
-                            textAlign: 'left',
-                            textTransform: 'uppercase',
-                            letterSpacing: 1.2,
-                            textShadow: '0 2px 10px rgba(0,0,0,0.9)',
-                            pointerEvents: 'none',
-                            width: '100%',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap'
-                        }}>
-                            {title}
-                        </span>
-                    )}
-                </div>
-            )}
+                    </div>
+                ) : (!bgImage || customColor) && (
+                    <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        alignItems: 'flex-end',
+                        justifyContent: 'flex-start',
+                        padding: '12px 14px',
+                        pointerEvents: 'none'
+                    }}>
+                        {activeLogo ? (
+                            <img
+                                src={activeLogo}
+                                alt={title}
+                                loading='lazy'
+                                decoding='async'
+                                style={{
+                                    width: '75%',
+                                    height: '45%',
+                                    objectFit: 'contain',
+                                    objectPosition: 'left bottom',
+                                    filter: 'drop-shadow(0 2px 10px rgba(0,0,0,0.9))',
+                                    pointerEvents: 'none'
+                                }}
+                            />
+                        ) : (
+                            <span style={{
+                                color: '#fff',
+                                fontSize: 16,
+                                fontWeight: 700,
+                                textAlign: 'left',
+                                textTransform: 'uppercase',
+                                letterSpacing: 1.2,
+                                textShadow: '0 2px 10px rgba(0,0,0,0.9)',
+                                pointerEvents: 'none',
+                                width: '100%',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap'
+                            }}>
+                                {title}
+                            </span>
+                        )}
+                    </div>
+                )}
 
-            {/* Menú de opciones (3 puntos) en la esquina superior derecha */}
-            <div
-                style={{
-                    position: 'absolute',
-                    top: 8,
-                    right: 8,
-                    opacity: hovered ? 1 : 0.6,
-                    transition: 'opacity 0.2s',
-                    zIndex: 2
-                }}
-                onClick={(e) => e.stopPropagation()}
-            >
-                <ListCardMenu
-                    kind='collection'
-                    listId={id}
-                    title={title}
-                    logo={activeLogo}
-                    handle={menuRef}
-                    onChanged={onChanged ?? (() => {})}
-                    onDeleted={onDeleted}
-                    selectable={selItem}
-                    parentListId={parentListId}
-                />
-            </div>
+                {/* Menú de opciones (3 puntos) en la esquina superior derecha */}
+                <div
+                    style={{
+                        position: 'absolute',
+                        top: 8,
+                        right: 8,
+                        opacity: hovered ? 1 : 0.6,
+                        transition: 'opacity 0.2s',
+                        zIndex: 2
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <ListCardMenu
+                        kind='collection'
+                        listId={id}
+                        title={title}
+                        logo={activeLogo}
+                        handle={menuRef}
+                        onChanged={onChanged ?? (() => {})}
+                        onDeleted={onDeleted}
+                        selectable={selItem}
+                        parentListId={parentListId}
+                    />
+                </div>
+            </PosterFrame>
         </div>
     );
 }

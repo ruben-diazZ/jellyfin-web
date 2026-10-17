@@ -119,32 +119,46 @@ export function formatRemainingCompact(minutes: RuntimeValue): string {
 // Convierte minutos restantes en "1 hora y 20 minutos restantes".
 export function formatRemaining(
     minutes: RuntimeValue,
-    { suffix = ' restantes' }: { suffix?: string } = {}
+    { suffix }: { suffix?: string } = {}
 ): string {
     const m = parseInt(String(minutes ?? ''), 10);
     if (!m) return '';
-    if (m > 60) {
-        const h = Math.floor(m / 60);
-        const r = m % 60;
-        const hp = `${h} ${h === 1 ? 'hora' : 'horas'}`;
-        return r ? `${hp} y ${r} minutos${suffix}` : `${hp}${suffix}`;
-    }
-    return `${m} minutos${suffix}`;
+    const text = m > 60 ?
+        formatDurationLong(Math.floor(m / 60), m % 60) :
+        formatDurationLong(0, m);
+    if (suffix === '') return text;
+    return suffix === undefined ? globalize.translate('ValueDurationRemaining', text) : `${text} ${suffix}`;
 }
 
-// Fecha larga en español ("10 de julio de 2015") con caché: toLocaleDateString
-// crea un Intl.DateTimeFormat en cada llamada y las páginas repiten la misma
-// fecha varias veces por render.
+/** "1 hora y 20 minutos", "3 horas" o "45 minutos", según el idioma activo. */
+function formatDurationLong(hours: number, minutes: number): string {
+    const hourText = hours ?
+        (hours === 1 ? globalize.translate('ValueDurationHour') : globalize.translate('ValueDurationHours', hours)) :
+        '';
+    const minuteText = minutes ?
+        (minutes === 1 ? globalize.translate('ValueDurationMinute') : globalize.translate('ValueDurationMinutes', minutes)) :
+        '';
+    if (!hourText) return minuteText;
+    if (!minuteText) return hourText;
+    return globalize.translate('ValueDurationAnd', hourText, minuteText);
+}
+
+// Fecha larga en el idioma del usuario ("10 de julio de 2015") con caché:
+// toLocaleDateString crea un Intl.DateTimeFormat en cada llamada y las páginas
+// repiten la misma fecha varias veces por render. La clave lleva el idioma
+// porque cambiarlo en caliente debe tirar la caché.
 const dateCache = new Map<string, string>();
 
 export function formatDateLong(date: string | undefined): string {
     if (!date) return '';
-    const hit = dateCache.get(date);
+    const locale = globalize.getCurrentDateTimeLocale();
+    const key = `${locale}|${date}`;
+    const hit = dateCache.get(key);
     if (hit != null) return hit;
-    const formatted = new Date(date).toLocaleDateString('es-ES', {
+    const formatted = new Date(date).toLocaleDateString(locale, {
         year: 'numeric', month: 'long', day: 'numeric'
     });
-    dateCache.set(date, formatted);
+    dateCache.set(key, formatted);
     return formatted;
 }
 

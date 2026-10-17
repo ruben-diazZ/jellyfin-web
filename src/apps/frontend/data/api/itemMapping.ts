@@ -12,8 +12,11 @@ import type { CastMember, CatalogItem, Movie, Rating, Show } from '../models';
 import { imageUrl, type ImageType } from './images';
 import { ticksToMinutes, type JFItem, type JFMediaStream } from './types';
 
-/** Ancho al que se piden los fondos del hero. */
-const BACKDROP_WIDTH = 2560;
+/** Ancho al que se piden los fondos del hero. Se limita al ancho físico del
+ *  dispositivo (DPR ≤ 2) para no descargar 2560 px en un móvil de 390 px. */
+const BACKDROP_WIDTH = typeof window !== 'undefined'
+    ? Math.min(Math.round(window.screen.width * Math.min(window.devicePixelRatio || 1, 2)), 1920)
+    : 1920;
 /** Alto al que se piden las carátulas. */
 const POSTER_HEIGHT = 900;
 const LOGO_HEIGHT = 400;

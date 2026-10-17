@@ -21,7 +21,8 @@ export const HeroCarousel = React.memo(function HeroCarouselBase({
     trailerState,
     isMuted,
     isPaused,
-    onError
+    onError,
+    onToggleTrailer
 }: {
     slides: CarouselSlide[];
     idx: number;
@@ -36,18 +37,24 @@ export const HeroCarousel = React.memo(function HeroCarouselBase({
     isMuted: boolean;
     isPaused: boolean;
     onError: () => void;
+    /** Clic sobre el hero: pausa o reanuda el trailer. */
+    onToggleTrailer?: () => void;
 }) {
     const slideCount = slides.length;
     const [dragPct, setDragPct] = useState(0);
     const [dragging, setDragging] = useState(false);
     const heroRef = useRef<HTMLElement>(null);
     const dragStart = useRef<{ x: number; idx: number; width: number } | null>(null);
+    // Distingue el clic del arrastre: un arrastre termina con un click que no
+    // debe pausar el trailer.
+    const dragged = useRef(false);
     const wheelAccum = useRef(0);
     const wheelLockRef = useRef(false);
 
     const onPointerDown = useCallback((e: React.PointerEvent) => {
         if ((e.target as HTMLElement).closest('button, a, [data-jfp-nav]')) return;
         const width = heroRef.current?.clientWidth || window.innerWidth;
+        dragged.current = false;
         setDragging(true);
         setDragPct(0);
         dragStart.current = { x: e.clientX, idx, width };
@@ -57,6 +64,7 @@ export const HeroCarousel = React.memo(function HeroCarouselBase({
     const onPointerMove = useCallback((e: React.PointerEvent) => {
         if (!dragging || !dragStart.current) return;
         const { x, width } = dragStart.current;
+        if (Math.abs(e.clientX - x) > 6) dragged.current = true;
         setDragPct(((e.clientX - x) / width) * (100 / slideCount));
     }, [dragging, slideCount]);
 
@@ -72,6 +80,18 @@ export const HeroCarousel = React.memo(function HeroCarouselBase({
         dragStart.current = null;
         (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
     }, [dragging, dragPct, slideCount, idx, goSlide]);
+
+    // Clic sin arrastre sobre el hero: pausa/reanuda el trailer y, si ya se
+    // había descartado, lo vuelve a arrancar. Los controles (play, géneros,
+    // logo, puntos) llevan su propia acción y se ignoran aquí.
+    const onHeroClick = useCallback((e: React.MouseEvent) => {
+        if (dragged.current) {
+            dragged.current = false;
+            return;
+        }
+        if ((e.target as HTMLElement).closest('button, a, [data-jfp-nav]')) return;
+        onToggleTrailer?.();
+    }, [onToggleTrailer]);
 
     useEffect(() => {
         const el = heroRef.current;
@@ -116,6 +136,7 @@ export const HeroCarousel = React.memo(function HeroCarouselBase({
             onPointerMove={interactive ? onPointerMove : undefined}
             onPointerUp={interactive ? onPointerUp : undefined}
             onPointerCancel={interactive ? onPointerUp : undefined}
+            onClick={onToggleTrailer ? onHeroClick : undefined}
             style={{
                 position: 'fixed', top: 0, left: 0, height: '100vh', width: '100%', overflow: 'hidden',
                 background: '#000',

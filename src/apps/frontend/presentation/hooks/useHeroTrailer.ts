@@ -2,7 +2,6 @@ import { useCallback, useEffect } from 'react';
 
 import { useVmSignals } from '../../domain/bridge/useViewModel';
 import { heroTrailerVM } from '../../domain/viewModels/HeroTrailerViewModel';
-import { useHomeScrollTransition } from './useHomeScrollTransition';
 
 type HeroTrailerTarget = {
     id: string;
@@ -12,28 +11,42 @@ type HeroTrailerTarget = {
 
 /**
  * Enlaza el trailer del hero (un VM compartido, no por instancia) con la ficha
- * que lo pinta: al montar o cambiar de item carga su trailer, lo pausa cuando
- * el hero sale de pantalla y suelta el VM al desmontar.
+ * que lo pinta: al montar o cambiar de item carga su trailer y suelta el VM al
+ * desmontar.
  *
- * La ficha de película y la de serie hacían esto mismo copiado, incluido el
- * `useHomeScrollTransition` que solo existe para saber si el hero sigue visible.
+ * Sin objetivo (`undefined`) no toca el VM: las fichas que no llevan tráiler
+ * —episodio y temporada— comparten la orquestación del hero pero no deben
+ * arrancar ni resetear el tráiler de otra pantalla.
+ *
+ * El hero de una ficha es fijo: sigue en pantalla aunque el usuario suba el
+ * panel de contenido, así que el scroll no lo pausa. Solo lo paran el clic del
+ * usuario y desmontar la ficha (por eso aquí no se usa el
+ * `useHomeScrollTransition` que sí necesita la portada).
  */
-export function useHeroTrailer({ id, hasTrailer, localTrailerCount }: HeroTrailerTarget) {
+export function useHeroTrailer(target?: HeroTrailerTarget) {
+    const { id, hasTrailer, localTrailerCount } = target ?? {};
+
     useVmSignals(heroTrailerVM, (vm) => [vm.state, vm.trailerSource, vm.isMuted, vm.isPaused]);
 
     useEffect(() => {
+        if (!id) return;
         heroTrailerVM.onSlideChanged({ id, hasTrailer, localTrailerCount });
         return () => {
             heroTrailerVM.reset();
         };
     }, [id, hasTrailer, localTrailerCount]);
 
-    const trans = useHomeScrollTransition();
+    // La portada comparte este VM y sí lo pausa al salir de pantalla; al entrar
+    // en una ficha hay que limpiar esa marca o el tráiler arrancaría parado.
     useEffect(() => {
-        heroTrailerVM.onHeroOffscreen(trans.progress > 0);
-    }, [trans.progress]);
+        heroTrailerVM.onHeroOffscreen(false);
+    }, []);
 
     const onError = useCallback(() => heroTrailerVM.onError(), []);
+    const togglePause = useCallback(() => heroTrailerVM.togglePause(), []);
+    // Suelta el tráiler y vuelve a la imagen fija, como si no se hubiera
+    // arrancado nunca. Un toque en el hero lo vuelve a poner en marcha.
+    const dismiss = useCallback(() => heroTrailerVM.reset(), []);
 
     const state = heroTrailerVM.state.value;
     return {
@@ -42,6 +55,8 @@ export function useHeroTrailer({ id, hasTrailer, localTrailerCount }: HeroTraile
         source: heroTrailerVM.trailerSource.value,
         isMuted: heroTrailerVM.isMuted.value,
         isPaused: heroTrailerVM.isPaused.value,
-        onError
+        onError,
+        togglePause,
+        dismiss
     };
 }

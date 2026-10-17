@@ -65,7 +65,7 @@ export function useRemoteAlternatives({
     };
 
     const langs = Array.from(new Set(images.map((i) => i.Language).filter(Boolean))) as string[];
-    const filtered = lang ? images.filter((i) => i.Language === lang) : images;
+    const filtered = images.filter((i) => !i.IsDownloaded && (!lang || i.Language === lang));
 
     return {
         open,

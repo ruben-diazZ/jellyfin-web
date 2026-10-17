@@ -77,7 +77,7 @@ export function InstallBanner() {
             aria-label={globalize.translate('HeaderInstallApp')}
             style={{
                 position: 'fixed',
-                // Deja libre la píldora de navegación (móvil) o el rail (tablet).
+                // Deja libre la píldora de navegación y el safe-area.
                 left: besideNav(16),
                 right: 16,
                 bottom: aboveNav(16),

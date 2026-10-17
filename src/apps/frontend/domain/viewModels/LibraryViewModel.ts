@@ -11,7 +11,7 @@ import { registerTagSource } from './utils/knownTags';
 
 import { fnv1a } from 'utils/hash';
 import { CatalogViewModel } from './CatalogViewModel';
-import { runtimeMinutes } from '../utils/runtime';
+import { runtimeMinutes } from './utils/runtime';
 
 type LibraryKind = 'series' | 'movies';
 export type { SortKey };

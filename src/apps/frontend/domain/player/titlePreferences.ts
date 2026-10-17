@@ -14,7 +14,7 @@ import { preferredTrackIndices, type PlaybackContext } from '../../data/api/play
 import {
     clearTitleLanguagePref, countTitleLanguagePrefs, getTitleLanguagePref,
     setTitleLanguagePref, type TitleLanguagePref
-} from '../../data/preferences/languagePrefs';
+} from '../../data/stores/languagePrefs';
 
 export class TitlePreferences {
     /**

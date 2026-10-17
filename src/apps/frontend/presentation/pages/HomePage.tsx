@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PROTO_DATA } from '../../domain/models';
 import { homeVM } from '../../domain/viewModels/HomeViewModel';
 import { heroTrailerVM } from '../../domain/viewModels/HeroTrailerViewModel';
@@ -9,6 +9,8 @@ import { Nav } from '../components/layout/Nav';
 import { MobileHero } from '../components/home/MobileHero';
 import { HeroCarousel } from '../components/home/HeroCarousel';
 import { HomeLibrary } from '../components/home/HomeLibrary';
+import { touchHeroHeight as computeTouchHeroHeight } from '../components/home/touchHeroHeight';
+import { TOUCH_HERO_SEAM_STYLE } from '../components/home/touchHeroSeam';
 import { useLandscape, useResponsive } from '../theme/responsive';
 import { useHomeScrollTransition } from '../hooks/useHomeScrollTransition';
 
@@ -44,14 +46,27 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
     const slideCount = slides.length;
     const trans = useHomeScrollTransition();
 
-    // Notifica el slide activo actual al ViewModel del trailer
+    // La opacidad y el desplazamiento de las cabeceras de fila se escriben como
+    // variables CSS en el contenedor, no como props: `HomeLibrary` está
+    // memoizado y con props animadas se repintaba entero (filas incluidas) en
+    // cada fotograma de scroll. Así el scroll solo toca dos propiedades del DOM.
+    const libraryRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const el = libraryRef.current;
+        if (!el) return;
+        el.style.setProperty('--jfp-home-heading-opacity', String(landscape ? trans.titleOpacity : 1));
+        el.style.setProperty('--jfp-home-heading-y', `${landscape ? trans.titleTranslateY : 0}px`);
+    }, [landscape, trans.titleOpacity, trans.titleTranslateY]);
+
+    // Notifica el slide activo actual al ViewModel del trailer. `onSlideChanged`
+    // ya limpia el estado y los temporizadores, así que no hace falta resetear
+    // en cada cambio; el reset completo se hace al desmontar.
     useEffect(() => {
-        const curSlide = slides[idx];
-        heroTrailerVM.onSlideChanged(curSlide);
-        return () => {
-            heroTrailerVM.reset();
-        };
+        heroTrailerVM.onSlideChanged(slides[idx]);
     }, [idx, slides]);
+
+    // Al salir de la Home sí se suelta el VM por completo.
+    useEffect(() => () => heroTrailerVM.reset(), []);
 
     // Pausa el carrusel mientras se reproduce el trailer o cuando el hero queda
     // fuera de pantalla al hacer scroll, ahorrando ciclos de CPU/batería.
@@ -69,7 +84,6 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
 
     const goSlide = useCallback(
         (n: number) => {
-            heroTrailerVM.reset();
             setIdx(((n % slideCount) + slideCount) % slideCount);
         },
         [slideCount]
@@ -94,6 +108,8 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
     }, [slides, navigate, play]);
 
     const onTrailerError = useCallback(() => heroTrailerVM.onError(), []);
+    // Clic sobre el trailer: pausa y reanuda.
+    const onToggleTrailer = useCallback(() => heroTrailerVM.togglePause(), []);
 
     // Mientras carga el carrusel real, reservamos el alto del hero para que la
     // biblioteca no "salte" cuando lleguen los slides.
@@ -121,13 +137,19 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
 
     // Mobile/tablet: hero táctil con transición suave y fijo al deslizar.
     if (r.touch) {
-        const touchHeroHeight = landscape ? 'var(--jfp-viewport-h, 100vh)' : 'calc(var(--jfp-viewport-h, 100vh) * 0.55)';
+        // Con el tráiler en marcha el hero se recorta (40% del alto, ni los
+        // 55vh del hero estático ni el 16:9 exacto del vídeo, que en un móvil
+        // deja una franja demasiado baja). En apaisado ya llena la pantalla y
+        // se deja como está.
+        const touchHeroHeight = computeTouchHeroHeight(landscape, isTrailerPlaying);
+        const heroHeightTransition = 'height 550ms cubic-bezier(0.25, 1, 0.5, 1)';
         return (
             <div style={ROOT_PAGE_STYLE}>
                 <Nav navigate={navigate} active='home' />
                 <div style={{
                     position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1,
                     height: touchHeroHeight,
+                    transition: heroHeightTransition,
                     overflow: 'hidden',
                     touchAction: 'pan-y',
                     opacity: trans.heroBackdropOpacity,
@@ -147,19 +169,19 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
                         isMuted={heroTrailerVM.isMuted.value}
                         isPaused={heroTrailerVM.isPaused.value}
                         onError={onTrailerError}
+                        onToggleTrailer={onToggleTrailer}
                     />
                 </div>
-                <div style={{ height: touchHeroHeight, pointerEvents: 'none' }} />
-                <div style={{
-                    position: 'relative', zIndex: 2,
-                    background: 'linear-gradient(to bottom, transparent 0px, #000 32px)',
-                    minHeight: '100vh'
-                }}>
-                    <HomeLibrary
-                        navigate={navigate}
-                        titleOpacity={landscape ? trans.titleOpacity : 1}
-                        titleTranslateY={landscape ? trans.titleTranslateY : 0}
-                    />
+                <div style={{ height: touchHeroHeight, transition: heroHeightTransition, pointerEvents: 'none' }} />
+                <div
+                    ref={libraryRef}
+                    style={{
+                        position: 'relative', zIndex: 2,
+                        ...TOUCH_HERO_SEAM_STYLE,
+                        minHeight: '100vh'
+                    }}
+                >
+                    <HomeLibrary navigate={navigate} />
                 </div>
             </div>
         );
@@ -182,6 +204,7 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
                 isMuted={heroTrailerVM.isMuted.value}
                 isPaused={heroTrailerVM.isPaused.value}
                 onError={onTrailerError}
+                onToggleTrailer={onToggleTrailer}
             />
             {/* Espaciador en el flujo del documento para reservar el espacio del Hero dejando asomar la primera fila */}
             <div style={SPACER_100VH_STYLE} />

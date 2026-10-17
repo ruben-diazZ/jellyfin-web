@@ -37,7 +37,9 @@ describe('buildShowBreadcrumbs', () => {
         expect(crumbs[0].to).toEqual({ page: 'home' });
         expect(crumbs[1].label).toBe('Breaking Bad');
         expect(crumbs[1].to).toEqual({ page: 'show', showId: 's-10' });
-        expect(crumbs[2].label).toBe('Temporada 1');
+        // El label pasa por globalize.translate('ValueSeason', 1) — en el entorno
+        // de test el locale activo es en-us, así que viene en inglés.
+        expect(crumbs[2].label).toBe('Season 1');
         expect(crumbs[2].to).toBeUndefined();
     });
 
@@ -47,9 +49,9 @@ describe('buildShowBreadcrumbs', () => {
         expect(crumbs[0].to).toEqual({ page: 'home' });
         expect(crumbs[1].label).toBe('Breaking Bad');
         expect(crumbs[1].to).toEqual({ page: 'show', showId: 's-10' });
-        expect(crumbs[2].label).toBe('Temporada 1');
+        expect(crumbs[2].label).toBe('Season 1');
         expect(crumbs[2].to).toEqual({ page: 'season', showId: 's-10', seasonN: 1 });
-        expect(crumbs[3].label).toBe('Episodio 1');
+        expect(crumbs[3].label).toBe('Episode 1');
         expect(crumbs[3].to).toBeUndefined();
     });
 });

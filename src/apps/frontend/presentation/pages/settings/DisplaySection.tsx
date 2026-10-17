@@ -6,16 +6,21 @@ import {
     getAvailableLocales, getLocalePrefs, setLocalePrefs,
     type LocalePrefs, type UserConfig
 } from '../../../domain/api';
+import { useVmSignals } from '../../../domain/bridge/useViewModel';
+import { heroTrailerVM } from '../../../domain/viewModels/HeroTrailerViewModel';
 import { useToast } from '../../components/toast/ToastProvider';
 import { getLocaleOptions } from './options';
 import { SectionStatus, SectionTitle, SelectBox, SettingRow, Toggle } from './ui';
 
 // Lo que el Jellyfin nativo llama «Visualización»: idioma de la interfaz,
-// formato de fecha y las dos opciones de catálogo que el servidor aplica al
-// responder (episodios que faltan y lo ya visto en «Últimas»).
+// formato de fecha, las dos opciones de catálogo que el servidor aplica al
+// responder (episodios que faltan y lo ya visto en «Últimas») y los ajustes de
+// tráilers del hero.
 //
-// Las dos primeras no son configuración del usuario sino DisplayPreferences,
-// así que van por su propio camino y no por `patch`. Ver data/api/preferences.
+// Idioma y fecha no son configuración del usuario sino DisplayPreferences, así
+// que van por su propio camino y no por `patch`. Ver data/api/preferences. Los
+// tráilers, además, no tienen campo en la API del servidor: se guardan en el
+// navegador y el ViewModel los mantiene en caliente.
 export function DisplaySection({
     config, patch
 }: {
@@ -26,6 +31,10 @@ export function DisplaySection({
     const [prefs, setPrefs] = useState<LocalePrefs | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+
+    // Los ajustes de tráilers viven en el navegador (la API del servidor no
+    // tiene campo para ellos) y el ViewModel del hero los mantiene en caliente.
+    useVmSignals(heroTrailerVM, (vm) => [vm.autoplayEnabled, vm.trailerAudioEnabled]);
 
     useEffect(() => {
         Promise.all([getAvailableLocales(), getLocalePrefs()])
@@ -118,12 +127,28 @@ export function DisplaySection({
             </SettingRow>
 
             <SettingRow
+                label={globalize.translate('PlayTrailersAutomatically')}
+                hint={globalize.translate('PlayTrailersAutomaticallyHelp')}
+            >
+                <Toggle
+                    on={heroTrailerVM.autoplayEnabled.value}
+                    onChange={(v) => {
+                        heroTrailerVM.setAutoplayEnabled(v);
+                        toast(globalize.translate('SettingsSaved'), 'success');
+                    }}
+                />
+            </SettingRow>
+
+            <SettingRow
                 label={globalize.translate('PlayTrailerAudio')}
                 hint={globalize.translate('PlayTrailerAudioHelp')}
             >
                 <Toggle
-                    on={config.PlayTrailerAudio}
-                    onChange={(v) => patch({ PlayTrailerAudio: v })}
+                    on={heroTrailerVM.trailerAudioEnabled.value}
+                    onChange={(v) => {
+                        heroTrailerVM.setTrailerAudioEnabled(v);
+                        toast(globalize.translate('SettingsSaved'), 'success');
+                    }}
                 />
             </SettingRow>
         </div>

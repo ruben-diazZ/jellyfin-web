@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import globalize from 'lib/globalize';
 import { useWatched } from '../../../../domain/bridge/useWatched';
 import { WatchedToggle } from './WatchedToggle';
@@ -13,7 +14,7 @@ type Props = {
 };
 
 // "Visto" para un único item (episodio o serie individual).
-export function WatchedButton({ id, size = 18, badge = false, label, serverId }: Props) {
+export const WatchedButton = memo(function WatchedButtonBase({ id, size = 18, badge = false, label, serverId }: Props) {
     const [w, toggle] = useWatched(id);
     const suffix = label ? ` · ${label}` : '';
     return (
@@ -27,5 +28,5 @@ export function WatchedButton({ id, size = 18, badge = false, label, serverId }:
             ariaLabel={globalize.translate(w ? 'MarkAsUnwatched' : 'MarkAsWatched')}
         />
     );
-}
+});
 

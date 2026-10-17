@@ -243,7 +243,10 @@ describe('CollectionCard con selección', () => {
         );
 
         const card = host?.firstElementChild as HTMLElement;
-        expect(card.style.outline).toBe('3px solid #fff');
+        // El contorno vive en el marco compartido (`PosterFrame`), dentro del
+        // contenedor que captura el clic.
+        const frame = card.querySelector('.jfp-card-m3') as HTMLElement;
+        expect(frame.style.outline).toBe('3px solid #fff');
         const mark = host?.querySelector('span');
         expect(mark?.textContent).toBe('✓');
     });

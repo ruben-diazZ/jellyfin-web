@@ -9,44 +9,41 @@ import { useWatchedVersion } from '../../domain/bridge/useWatched';
 import type { Show } from '../../domain/models';
 import { getHeroGenres, getItemGenres } from '../../domain/genres';
 import {
-    HeroFrame, HeroGenres, HeroMeta, HeroTitle, useHeroLayout, type HeroTweaks
+    HeroFrame, HeroGenres, HeroMeta, HeroSynopsis, HeroTitle, type HeroTweaks
 } from '../components/layout/DetailHero';
 import { HeroActionsRow, HeroFloatingPlay, HeroPlayButton } from '../components/layout/HeroActions';
 import {
-    DetailBody, DetailColumns, DetailRow, DetailStatus, DetailTable,
-    GenreLinks, SectionLabel
+    DetailBody, DetailRow, DetailStatus, DetailTable, DetailTabs,
+    GenreLinks, type DetailTab
 } from '../components/layout/DetailSections';
+import { CastList } from '../components/cast/CastList';
 import { SeasonsHeading } from '../components/layout/SeasonsHeading';
+import { HorizontalScroller } from '../components/layout/HorizontalScroller';
 import { ShowMetadataRows } from '../components/layout/ShowMetadataRows';
 import { Nav } from '../components/layout/Nav';
-import { ScrollHint } from '../components/layout/ScrollHint';
 import { MoreButton } from '../components/controls/buttons/MoreButton';
 import { MyListButton } from '../components/controls/buttons/MyListButton';
-import { useItemContextMenu } from '../components/controls/useItemContextMenu';
 import { usePlayer } from '../components/player/PlayerProvider';
 import { SeasonCard } from '../components/cards/SeasonCard';
 import { DetailPageShell } from '../components/layout/DetailPageShell';
-import { DetailOverviewSection } from '../components/layout/DetailOverviewSection';
 import { Similar } from '../components/similar/Similar';
 import { LazySection } from '../components/layout/LazySection';
 import { RuntimeDisplay } from '../components/media/RuntimeDisplay';
-import { useLandscape, useMobilePortrait, useResponsive, useShortViewport } from '../theme/responsive';
+import { useResponsive } from '../theme/responsive';
 import type { Navigate } from '../../app/router';
 import { ticksFromProgress } from '../../domain/player/format';
 import { useShowEntity } from '../hooks/useDetailEntity';
-import { useHeroTrailer } from '../hooks/useHeroTrailer';
+import { useDetailHeroHeader } from '../hooks/useDetailHeroHeader';
+import { singleSeason } from '../utils/singleSeason';
+import { EpisodeCarousel } from '../components/cards/EpisodeCarousel';
 
 type PageProps = { showId: string; navigate: Navigate; hero?: HeroTweaks };
 
 export function ShowPage({ showId, navigate, hero }: PageProps) {
     const { item: show, error } = useShowEntity(showId, navigate);
-    const isMobilePortrait = useMobilePortrait();
     if (!show) return <DetailStatus error={error} />;
     return (
-        <DetailPageShell
-            hero={<ShowHero show={show} navigate={navigate} hero={hero} />}
-            style={{ background: isMobilePortrait ? '#000' : undefined }}
-        >
+        <DetailPageShell hero={<ShowHero show={show} navigate={navigate} hero={hero} />}>
             <ShowDetail show={show} navigate={navigate} />
         </DetailPageShell>
     );
@@ -65,23 +62,10 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
     // El "S01E01" no lleva título si no lo tenemos aún.
     const epLabel = formatEpisodeCode(target.seasonN, target.epN);
     const remaining = cont ? formatRemaining(cont.remaining, { suffix: '' }) : '';
-    const { minimal, inlineJustify } = useHeroLayout(hero);
-    const r = useResponsive();
-    const short = useShortViewport();
-    const landscape = useLandscape();
-    // En vertical siempre el formato de móvil: el hero ocupa solo el 70% de la
-    // pantalla para que el contenido ya sea visible sin scroll, aunque el ancho
-    // lo clasifique como escritorio.
-    const isMobilePortrait = useMobilePortrait();
-    const { play, prewarm } = usePlayer();
-    // En vertical manda el póster: el backdrop es 16:9 y a `cover` en una
-    // pantalla alargada solo se ve su franja central. Tumbado manda el
-    // backdrop encajado (con su rotación de fondos).
-    const portraitPhone = !landscape;
-    const heroImage = isMobilePortrait ? (show.poster || show.backdrop || '') : (show.backdrop || '');
     const targetEp = show.seasons
         .find((s) => s.n === target.seasonN)
         ?.episodes.find((e) => e.n === target.epN);
+    const { play, prewarm } = usePlayer();
     const startPlay = () => {
         if (targetEp?.jfId) {
             play({
@@ -112,6 +96,38 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
         });
     };
 
+    const {
+        r, short, isMobilePortrait, minimal, left, inlineJustify, trailerPeek,
+        ctx, blockStyle, frameProps, floatingPlayVisible
+    } = useDetailHeroHeader({
+        hero,
+        poster: show.poster,
+        backdrop: show.backdrop,
+        backdrops: show.backdrops,
+        trailer: {
+            id: show.id,
+            hasTrailer: show.hasTrailer,
+            localTrailerCount: show.localTrailerCount
+        },
+        // El menú contextual del hero es el mismo que el MoreButton visible,
+        // pero se invoca con clic derecho sin tocar el botón.
+        contextMenu: {
+            id: show.id,
+            type: 'show',
+            itemTitle: show.title,
+            nextEpisodeId: targetEp?.jfId,
+            onShuffle: handleShuffle,
+            queueSubtitle: globalize.translate(
+                'ValueSeasonEpisode',
+                show.cont?.seasonN ?? show.defaultSeason,
+                show.cont?.epN ?? 1
+            ),
+            queuePoster: show.poster
+        },
+        align: 'inline',
+        scrollHint: globalize.translate('Episodes')
+    });
+
     const playButton = (
         <HeroPlayButton
             onClick={startPlay}
@@ -130,52 +146,9 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
         />
     );
 
-    const showBadges = targetEp?.mediaBadges ?? show.mediaBadges;
-
-    const trailer = useHeroTrailer({
-        id: show.id,
-        hasTrailer: show.hasTrailer,
-        localTrailerCount: show.localTrailerCount
-    });
-    const isTrailerActive = trailer.isActive;
-
-    // Menú contextual sobre el hero: el mismo que el MoreButton visible, pero
-    // se invoca con clic derecho sin tocar el botón.
-    const ctx = useItemContextMenu({
-        id: show.id,
-        type: 'show',
-        itemTitle: show.title,
-        nextEpisodeId: targetEp?.jfId,
-        onShuffle: handleShuffle,
-        queueSubtitle: globalize.translate(
-            'ValueSeasonEpisode',
-            show.cont?.seasonN ?? show.defaultSeason,
-            show.cont?.epN ?? 1
-        ),
-        queuePoster: show.poster
-    });
     return (
         <HeroFrame
-            pos={isTrailerActive ? (isMobilePortrait ? 'Inferior' : 'Esquina') : undefined}
-            hero={hero}
-            backdrop={heroImage}
-            backdrops={portraitPhone ? undefined : show.backdrops}
-            onContextMenu={ctx.onContextMenu}
-            trailerSource={trailer.source}
-            trailerState={trailer.state}
-            isMuted={trailer.isMuted}
-            isPaused={trailer.isPaused}
-            onError={trailer.onError}
-            // En portrait táctil: hero reducido al 70% de pantalla, imagen en
-            // el 65%, scrim agresivo para leer los botones. Mismo patrón que
-            // EpisodePage. En landscape/desktop manda el comportamiento normal.
-            // Si el trailer está activo en portrait, se encoge a 16:9 (56.25vw) para que suba el contenido.
-            // Los 12px de más dejan el botón de play (anclado abajo) un poco por debajo
-            // del vídeo; el backdrop se queda en 56.25vw, así que el vídeo no cambia.
-            height={isMobilePortrait ? (isTrailerActive ? 'calc(56.25vw + 12px)' : 'calc(var(--jfp-viewport-h, 100vh) * 70 / 100)') : undefined}
-            backdropHeight={isMobilePortrait ? (isTrailerActive ? '56.25vw' : 'calc(var(--jfp-viewport-h, 100vh) * 0.65)') : undefined}
-            scrim={isMobilePortrait ? 1 : undefined}
-            pad={isMobilePortrait ? '0 24px 0' : undefined}
+            {...frameProps}
             nav={
                 <Nav
                     navigate={navigate}
@@ -184,25 +157,15 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
                     actionData={{ type: 'show', id: show.id }}
                 />
             }
-            footer={isMobilePortrait ? null : <ScrollHint label={globalize.translate('Episodes')} />}
         >
-            <div style={{
-                display: 'flex', flexDirection: 'column',
-                alignItems: isTrailerActive ? 'flex-start' : (inlineJustify === 'center' ? 'center' : 'flex-start'),
-                textAlign: isTrailerActive ? 'left' : (inlineJustify === 'center' ? 'center' : 'left'),
-                opacity: (isMobilePortrait && isTrailerActive) ? 0 : 1,
-                transform: (isMobilePortrait && isTrailerActive) ? 'translateY(8px) scale(0.92)' : 'none',
-                pointerEvents: (isMobilePortrait && isTrailerActive) ? 'none' : 'auto',
-                transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1), transform 550ms cubic-bezier(0.25, 1, 0.5, 1)',
-                willChange: 'align-items, text-align, transform, opacity'
-            }}>
-                {!minimal && (
+            <div style={blockStyle}>
+                {!minimal && !trailerPeek && (
                     <HeroGenres
                         genres={getHeroGenres(show)}
                         navigate={navigate}
                         fontSize={10}
                         marginBottom={short ? 8 : 18}
-                        justifyContent={isTrailerActive ? 'flex-start' : inlineJustify}
+                        justifyContent={left ? 'flex-start' : inlineJustify}
                         // En portrait: géneros en una sola fila, nunca wrap.
                         singleRow={isMobilePortrait}
                     />
@@ -211,33 +174,53 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
                 <HeroTitle
                     logo={show.logo}
                     title={show.title}
-                    align={isTrailerActive ? 'left' : (inlineJustify === 'center' ? 'center' : 'left')}
-                    logoMaxWidth={r.touch ? 'min(78vw, 305px)' : (isTrailerActive ? 280 : 450)}
+                    align={left ? 'left' : (inlineJustify === 'center' ? 'center' : 'left')}
+                    logoMaxWidth={trailerPeek ? 'min(56vw, 220px)' : (r.touch ? 'min(78vw, 305px)' : (left ? 280 : 450))}
                     // En táctil el tope va en vh: lo que no debe pasar es que
                     // el logo se coma el alto que necesitan el dato y el botón.
-                    logoMaxHeight={r.touch ? (short ? 'min(20vh, 58px)' : 'min(14vh, 94px)') : (isTrailerActive ? 100 : 153)}
+                    logoMaxHeight={trailerPeek ? 'min(8vh, 52px)' :
+                        (r.touch ? (short ? 'min(20vh, 58px)' : 'min(14vh, 94px)') : (left ? 100 : 153))}
                     logoShadow='rgba(0,0,0,0.5)'
                     fontSize={
-                        short ? 'clamp(22px, 5.5vh, 34px)' :
-                            r.touch ? 'clamp(31px, 7vw, 54px)' : (isTrailerActive ? 'clamp(44px, 6vw, 85px)' : 'clamp(68px, 8vw, 120px)')
+                        trailerPeek ? 'clamp(20px, 5vw, 30px)' :
+                            short ? 'clamp(22px, 5.5vh, 34px)' :
+                                r.touch ? 'clamp(31px, 7vw, 54px)' : (left ? 'clamp(44px, 6vw, 85px)' : 'clamp(68px, 8vw, 120px)')
                     }
                     letterSpacing={r.touch ? -1 : -3}
                 />
 
-                {!minimal && !isTrailerActive && (
+                {!minimal && !trailerPeek && (
                     <HeroMeta
                         items={[show.year, formatSeasonsCount(show.seasons.length)]}
                         ageRating={show.rating.age}
                         imdbRating={show.rating.imdb}
-                        badges={showBadges}
-                        align={inlineJustify === 'center' ? 'center' : 'left'}
+                        align={left ? 'left' : (inlineJustify === 'center' ? 'center' : 'left')}
                         marginTop={short ? 8 : r.touch ? 12 : 18}
                     />
                 )}
 
+                {/* Con el tráiler puesto el bloque se va a la esquina inferior
+                    izquierda y, en apaisado, la sinopsis sigue ahí recortada a
+                    dos líneas. En vertical el bloque se reduce al logo y su
+                    play para no tapar el fotograma: la sinopsis completa vuelve
+                    al soltar el tráiler. */}
+                {!minimal && !trailerPeek && (
+                    <HeroSynopsis
+                        text={show.synopsis}
+                        // El mismo tope que el logo de la serie.
+                        maxWidth={r.touch ? 'min(78vw, 305px)' : 450}
+                        align={left ? 'left' : (inlineJustify === 'center' ? 'center' : 'left')}
+                        fontSize={r.touch ? 13 : 14}
+                        marginTop={short ? 10 : r.touch ? 12 : 18}
+                    />
+                )}
+
                 <HeroActionsRow
-                    myList={<MyListButton itemId={show.id} itemTitle={show.title} size='sm' />}
-                    more={
+                    // Con el tráiler en vertical solo se conserva la píldora de
+                    // reproducir: es la acción útil en ese vistazo y el resto
+                    // volvería a ocupar el fotograma.
+                    myList={trailerPeek ? undefined : <MyListButton itemId={show.id} itemTitle={show.title} size='sm' />}
+                    more={trailerPeek ? undefined : (
                         <MoreButton
                             id={show.id} size={18} type='show' itemTitle={show.title}
                             nextEpisodeId={
@@ -253,13 +236,14 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
                             )}
                             queuePoster={show.poster}
                         />
-                    }
+                    )}
+                    marginTop={trailerPeek ? 8 : undefined}
                 >
                     {playButton}
                 </HeroActionsRow>
             </div>
 
-            <HeroFloatingPlay visible={isMobilePortrait && isTrailerActive}>
+            <HeroFloatingPlay visible={floatingPlayVisible}>
                 {playButton}
             </HeroFloatingPlay>
 
@@ -270,17 +254,66 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
 
 function ShowDetail({ show, navigate }: { show: Show; navigate: Navigate }) {
     const r = useResponsive();
-    return (
-        <DetailBody>
-            <DetailColumns>
-                <DetailOverviewSection
-                    synopsis={show.synopsis}
-                    cast={show.cast}
-                    navigate={navigate}
-                />
+    // Datos técnicos del episodio que toca (resolución, códec, rango, pistas):
+    // antes se enseñaban como badges sobre el hero y pertenecen a esta tabla.
+    const target = showHeroTarget(show);
+    const targetEp = show.seasons
+        .find((s) => s.n === target.seasonN)
+        ?.episodes.find((e) => e.n === target.epN);
+    // Con una sola temporada el tab de temporadas sobra: se enseñan los
+    // capítulos en un carrusel (ver `singleSeason`).
+    const onlySeason = singleSeason(show);
 
-                <div>
-                    <SectionLabel>{globalize.translate('HeaderDetails')}</SectionLabel>
+    const tabs: DetailTab[] = [
+        ...(onlySeason ?
+            [{
+                id: 'episodes',
+                label: globalize.translate('Episodes'),
+                content: <EpisodeCarousel show={show} season={onlySeason} navigate={navigate} />
+            }] :
+            [{
+                id: 'seasons',
+                label: globalize.translate('HeaderSeasons'),
+                content: (
+                    <>
+                        <SeasonsHeading
+                            seasonCount={show.seasons.length}
+                            episodeCount={show.seasons.reduce((a, s) => a + s.total, 0)}
+                            marginBottom={r.touch ? 18 : 32}
+                        />
+
+                        {/* En vertical la rejilla de pósters 2:3 se alargaba
+                            demasiado (una temporada por fila, scroll eterno).
+                            Un carrusel horizontal como el del reparto mantiene
+                            las carátulas a su tamaño y deja ver varias de un
+                            vistazo. El `paddingBottom` deja sitio a la sombra
+                            M3 de las tarjetas. */}
+                        <HorizontalScroller
+                            deps={[show.seasons]}
+                            gap={r.touch ? r.gap : 22}
+                            style={{ paddingBottom: 8 }}
+                        >
+                            {show.seasons.map((s) => (
+                                <SeasonCard key={s.n} show={show} season={s} navigate={navigate} />
+                            ))}
+                        </HorizontalScroller>
+                    </>
+                )
+            }]),
+        ...(show.cast.length > 0 ?
+            [{
+                id: 'cast',
+                label: globalize.translate('HeaderCast'),
+                content: <CastList cast={show.cast} navigate={navigate} label={null} />
+            }] :
+            []),
+        {
+            id: 'details',
+            label: globalize.translate('HeaderDetails'),
+            // La tabla no se estira a todo el ancho: con líneas de 1900px los
+            // valores se separaban demasiado de su etiqueta.
+            content: (
+                <div style={{ maxWidth: 620 }}>
                     <DetailTable>
                         <ShowMetadataRows show={show} />
                         {getItemGenres(show).length > 0 && (
@@ -303,27 +336,38 @@ function ShowDetail({ show, navigate }: { show: Show; navigate: Navigate }) {
                                 <span style={{ color: '#fff' }}>{translateStatus(show.status)}</span>
                             </DetailRow>
                         )}
+                        {targetEp?.video && (
+                            <DetailRow label={globalize.translate('Video')}>{targetEp.video}</DetailRow>
+                        )}
+                        {targetEp?.audio && (
+                            <DetailRow label={globalize.translate('Audio')}>{targetEp.audio}</DetailRow>
+                        )}
+                        {targetEp?.subtitles && (
+                            <DetailRow label={globalize.translate('Subtitles')}>{targetEp.subtitles}</DetailRow>
+                        )}
+                        {targetEp?.container && (
+                            <DetailRow label={globalize.translate('MediaInfoContainer')}>
+                                {targetEp.container.toUpperCase()}
+                            </DetailRow>
+                        )}
                     </DetailTable>
                 </div>
-            </DetailColumns>
+            )
+        },
+        {
+            id: 'more',
+            label: globalize.translate('HeaderMoreLikeThis'),
+            content: (
+                <LazySection>
+                    <Similar currentId={show.id} navigate={navigate} showHeading={false} />
+                </LazySection>
+            )
+        }
+    ];
 
-            <div style={{ marginTop: r.touch ? 44 : 88 }}>
-                <SeasonsHeading
-                    seasonCount={show.seasons.length}
-                    episodeCount={show.seasons.reduce((a, s) => a + s.total, 0)}
-                    marginBottom={r.touch ? 18 : 32}
-                />
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: r.touch ? r.gap : 22 }}>
-                    {show.seasons.map((s) => (
-                        <SeasonCard key={s.n} show={show} season={s} navigate={navigate} />
-                    ))}
-                </div>
-            </div>
-
-            <LazySection>
-                <Similar currentId={show.id} navigate={navigate} />
-            </LazySection>
+    return (
+        <DetailBody>
+            <DetailTabs key={show.id} tabs={tabs} />
         </DetailBody>
     );
 }

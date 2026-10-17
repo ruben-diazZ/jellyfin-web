@@ -1,12 +1,13 @@
 import { T } from '../../theme/tokens';
 import { useResponsive } from '../../theme/responsive';
+import { POSTER_W } from '../cards/PosterShell';
 
 // Animated placeholders shown while a title is still loading its
 // poster/backdrop from the Jellyfin API.
 
 function SkeletonPoster() {
     const r = useResponsive();
-    const w = r.touch ? r.cardW : 230;
+    const w = r.touch ? r.cardW : POSTER_W;
     return (
         <div style={{ width: w, flex: `0 0 ${w}px` }}>
             <div className='jfp-skeleton' style={{ aspectRatio: '2/3', borderRadius: 4 }} />
@@ -17,9 +18,12 @@ function SkeletonPoster() {
 
 function SkeletonLandscape() {
     const r = useResponsive();
-    const w = r.touch ? (r.mobile ? 312 : 364) : 416;
+    // Mismo ancho que las tarjetas 16:9 reales (CwCard) para que al llegar
+    // los datos la fila no cambie de alto.
+    const w = r.touch ? (r.mobile ? 'min(380px, calc(100vw - 24px))' : 442) : 415;
+    const wCss = typeof w === 'number' ? `${w}px` : w;
     return (
-        <div style={{ width: w, flex: `0 0 ${w}px` }}>
+        <div style={{ width: w, flex: `0 0 ${wCss}` }}>
             <div className='jfp-skeleton' style={{ aspectRatio: '16/9', borderRadius: 4 }} />
             <div className='jfp-skeleton' style={{ height: 13, marginTop: 10, width: '70%' }} />
             <div className='jfp-skeleton' style={{ height: 11, marginTop: 6, width: '45%' }} />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 
 import globalize from 'lib/globalize';
 import { T } from '../../../theme/tokens';
@@ -24,7 +24,12 @@ type Props = {
 
 // Play traslúcido con aro de progreso. Cuando no hay progreso, el aro se ve
 // tenue; cuando lo hay, se ilumina el arco correspondiente.
-export function PlayBtn({
+//
+// `memo` + handlers con `useCallback` porque las tarjetas de CwCard montan
+// un PlayBtn por tarjeta (y las fichas de detalle, otro grande); con los
+// callbacks del padre estables, evitamos repintar todo el SVG en cada
+// render del contenedor.
+export const PlayBtn = memo(function PlayBtnBase({
     size = 96, onClick, onHover, label, progress = null, hoverText = null, watched = false
 }: Props) {
     const sw = 2;
@@ -32,6 +37,14 @@ export function PlayBtn({
     const c = 2 * Math.PI * r;
     const has = progress !== null && progress > 0;
     const [hover, setHover] = useState(false);
+
+    const handleMouseEnter = useCallback(() => {
+        setHover(true);
+        onHover?.();
+    }, [onHover]);
+    const handleMouseLeave = useCallback(() => setHover(false), []);
+    const handleFocus = useCallback(() => onHover?.(), [onHover]);
+
     return (
         <div
             style={{
@@ -39,8 +52,8 @@ export function PlayBtn({
                 transform: hover ? 'scale(1.07)' : 'scale(1)',
                 transition: 'transform .3s cubic-bezier(.2,.7,.3,1)'
             }}
-            onMouseEnter={() => { setHover(true); onHover?.(); }}
-            onMouseLeave={() => setHover(false)}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
         >
             <svg
                 width={size} height={size} viewBox={`0 0 ${size} ${size}`}
@@ -80,7 +93,7 @@ export function PlayBtn({
                 onMouseDown={preventMouseDown}
                 // También al llegar con el teclado: quien navega con Tab
                 // merece el mismo adelanto que quien llega con el ratón.
-                onFocus={() => onHover?.()}
+                onFocus={handleFocus}
                 aria-label={label || (watched ?
                     globalize.translate('PlayFromBeginning') :
                     globalize.translate('Play')
@@ -119,4 +132,4 @@ export function PlayBtn({
             </button>
         </div>
     );
-}
+});

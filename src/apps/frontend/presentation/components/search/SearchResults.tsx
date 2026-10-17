@@ -15,7 +15,7 @@ import type { CatalogItem } from '../../../domain/models';
 const PAGE_SIZE = 48;
 
 const SEARCH_SORT_LABELS: { id: SearchSortKey; key: string }[] = [
-    { id: 'relevance', key: 'Relevancia' },
+    { id: 'relevance', key: 'OptionRelevance' },
     { id: 'title', key: 'Name' },
     { id: 'year', key: 'LabelYear' },
     { id: 'rating', key: 'CommunityRating' },

@@ -11,6 +11,7 @@
 import { Children, useEffect, useMemo, useRef, useState } from 'react';
 
 import globalize from 'lib/globalize';
+import { scrollBehavior } from 'utils/motion';
 
 import { T } from '../../theme/tokens';
 import { useResponsive } from '../../theme/responsive';
@@ -210,7 +211,7 @@ export function SearchFilters() {
                                             toggle: () => {
                                                 const isSelecting = !searchVM.hasTagFilter(g);
                                                 searchVM.toggleTagFilter(g);
-                                                if (isSelecting) scrollRowRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+                                                if (isSelecting) scrollRowRef.current?.scrollTo({ left: 0, behavior: scrollBehavior() });
                                             }
                                         })).sort((a, b) => {
                                         // Seleccionados primero; al desmarcar vuelven a su orden original
@@ -228,7 +229,7 @@ export function SearchFilters() {
                                                 toggle: () => {
                                                     const isSelecting = !searchVM.hasTagFilter(tag);
                                                     searchVM.toggleTagFilter(tag);
-                                                    if (isSelecting) scrollRowRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+                                                    if (isSelecting) scrollRowRef.current?.scrollTo({ left: 0, behavior: scrollBehavior() });
                                                 }
                                             }));
 
@@ -408,7 +409,7 @@ function ScrollableFilterGroup({ children }: { children: React.ReactNode }) {
     }, [children]);
 
     const scrollBy = (offset: number) => {
-        scrollRef.current?.scrollBy({ left: offset, behavior: 'smooth' });
+        scrollRef.current?.scrollBy({ left: offset, behavior: scrollBehavior() });
     };
 
     const arrowStyle: React.CSSProperties = {
@@ -429,8 +430,11 @@ function ScrollableFilterGroup({ children }: { children: React.ReactNode }) {
             <button
                 onClick={() => scrollBy(-200)}
                 aria-label={globalize.translate('ScrollLeft')}
+                aria-hidden={canScrollLeft ? undefined : true}
+                tabIndex={canScrollLeft ? 0 : -1}
                 style={{
                     ...arrowStyle,
+                    visibility: canScrollLeft ? 'visible' : 'hidden',
                     opacity: canScrollLeft ? 1 : 0,
                     pointerEvents: canScrollLeft ? 'auto' : 'none'
                 }}
@@ -461,8 +465,11 @@ function ScrollableFilterGroup({ children }: { children: React.ReactNode }) {
             <button
                 onClick={() => scrollBy(200)}
                 aria-label={globalize.translate('ScrollRight')}
+                aria-hidden={canScrollRight ? undefined : true}
+                tabIndex={canScrollRight ? 0 : -1}
                 style={{
                     ...arrowStyle,
+                    visibility: canScrollRight ? 'visible' : 'hidden',
                     opacity: canScrollRight ? 1 : 0,
                     pointerEvents: canScrollRight ? 'auto' : 'none'
                 }}

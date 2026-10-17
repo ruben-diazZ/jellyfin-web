@@ -18,6 +18,8 @@ export type JFRemoteImage = {
     VoteCount?: number;
     ProviderName?: string;
     Type?: string;
+    /** Jellyfin marca true si esta imagen ya está aplicada al item. */
+    IsDownloaded?: boolean;
 };
 
 type JFImageInfo = {

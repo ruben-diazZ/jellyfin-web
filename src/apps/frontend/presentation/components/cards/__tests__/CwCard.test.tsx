@@ -149,7 +149,8 @@ describe('CwCard', () => {
     test('pulsar el subtítulo inferior navega a la ficha del episodio concreto', async () => {
         await mount(<CwCard slide={showSlide} navigate={mockNavigate} />);
 
-        const captionEl = host?.querySelector('[title*="T1 · E3"]');
+        const subtitle = host?.querySelector('[title*="E3"]');
+        const captionEl = subtitle;
         expect(captionEl).toBeTruthy();
 
         await act(async () => {
@@ -198,9 +199,10 @@ describe('CwCard', () => {
     test('usa backdrop (o poster como fallback) de la serie como imagen de portada', async () => {
         await mount(<CwCard slide={showSlide} navigate={mockNavigate} />);
 
-        const coverDiv = host?.querySelector('.jfp-card-m3 div[style*="background-image"]') as HTMLElement;
-        expect(coverDiv).toBeTruthy();
-        expect(coverDiv.style.backgroundImage).toContain('backdrop.jpg');
+        const cover = host?.querySelector('.jfp-card-m3 img') as HTMLImageElement;
+        expect(cover).toBeTruthy();
+        expect(cover.getAttribute('src')).toContain('backdrop.jpg');
+        expect(cover.getAttribute('loading')).toBe('lazy');
     });
 
     test('usa poster de la serie si no hay backdrop disponible', async () => {
@@ -210,9 +212,9 @@ describe('CwCard', () => {
         };
         await mount(<CwCard slide={slideWithoutBackdrop} navigate={mockNavigate} />);
 
-        const coverDiv = host?.querySelector('.jfp-card-m3 div[style*="background-image"]') as HTMLElement;
-        expect(coverDiv).toBeTruthy();
-        expect(coverDiv.style.backgroundImage).toContain('poster.jpg');
+        const cover = host?.querySelector('.jfp-card-m3 img') as HTMLImageElement;
+        expect(cover).toBeTruthy();
+        expect(cover.getAttribute('src')).toContain('poster.jpg');
     });
 
     test('muestra el tiempo restante como badge en la tarjeta', async () => {

@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import globalize from 'lib/globalize';
 import { T } from '../../theme/tokens';
 import { useResponsive } from '../../theme/responsive';
 import { CollectionCard } from './CollectionCard';
-import { useCarouselScroll } from './useCarouselScroll';
-import { CarouselNavButton } from './CarouselNavButton';
+import { HorizontalScroller } from '../layout/HorizontalScroller';
 import type { PlaylistItem } from '../../../domain/api';
 import type { Navigate } from '../../../app/router';
 import '../../styles/carousels.css';
@@ -17,22 +15,15 @@ type Props = {
 
 export function SubCollectionsCarousel({ items, navigate, listId }: Props) {
     const r = useResponsive();
-    const { scrollContainerRef, canScrollLeft, canScrollRight, scrollByAmount } = useCarouselScroll([items]);
-    const [isHovered, setIsHovered] = useState(false);
 
     // Tamaño base del póster: más grande que las tarjetas estándar para dar "gran protagonismo"
-    const cardWidth = r.touch ? 148 : 240;
+    const cardWidth = r.touch ? 181 : 292;
     const gap = r.touch ? 16 : 24;
 
     if (!items || items.length === 0) return null;
 
     return (
-        <div
-            className='subCollectionsWrapper'
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseLeave={() => setIsHovered(false)}
-            style={{ position: 'relative', width: '100%' }}
-        >
+        <div style={{ position: 'relative', width: '100%' }}>
             <div style={{
                 fontFamily: T.ui,
                 fontSize: r.touch ? 14 : 18,
@@ -44,26 +35,14 @@ export function SubCollectionsCarousel({ items, navigate, listId }: Props) {
                 {globalize.translate('Collections')}
             </div>
 
-            {!r.touch && <CarouselNavButton direction='left' onClick={() => scrollByAmount('left')} visible={isHovered && canScrollLeft} top='55%' />}
-
-            <div
-                ref={scrollContainerRef}
+            <HorizontalScroller
+                arrows
+                gap={gap}
+                arrowTop='55%'
+                deps={[items]}
                 className='subCollectionsCarousel'
-                style={{
-                    position: 'relative',
-                    width: '100%',
-                    overflowX: 'auto',
-                    overflowY: 'hidden',
-                    padding: '8px 0 24px',
-                    pointerEvents: 'auto',
-                    display: 'flex',
-                    gap: gap,
-                    scrollbarWidth: 'none',
-                    msOverflowStyle: 'none',
-                    scrollBehavior: 'smooth'
-                }}
+                style={{ padding: '8px 0 24px', pointerEvents: 'auto', msOverflowStyle: 'none', scrollBehavior: 'smooth' }}
             >
-
                 {items.map((item) => (
                     <div key={item.id} style={{ flex: `0 0 ${cardWidth}px`, width: cardWidth }}>
                         <CollectionCard
@@ -84,9 +63,7 @@ export function SubCollectionsCarousel({ items, navigate, listId }: Props) {
                         />
                     </div>
                 ))}
-            </div>
-
-            {!r.touch && <CarouselNavButton direction='right' onClick={() => scrollByAmount('right')} visible={isHovered && canScrollRight} top='55%' />}
+            </HorizontalScroller>
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { memo, type MouseEvent, type ReactNode } from 'react';
 import { T } from '../../theme/tokens';
 import { posterDefault } from '../../theme/gradients';
 import { CardProgress } from './CardProgress';
@@ -13,7 +13,8 @@ import { SelectionMark } from './SelectionMark';
 // barra de progreso y pie) y solo se diferencian en qué botón de "visto"
 // montan y qué dice el pie.
 
-type Props = {
+/** Props compartidas por ambas variantes. */
+type BaseProps = {
     /** Imagen de fondo ya resuelta (póster, o backdrop si no hay póster). */
     cover?: string;
     onClick: () => void;
@@ -37,10 +38,6 @@ type Props = {
     onContextMenu?: (e: MouseEvent) => void;
     /** El menú en sí, invisible hasta que se abre. */
     contextMenu?: ReactNode;
-    /** Variante 'full' (con botones y caption) o 'tile' (ligera para búsqueda/listas). */
-    variant?: 'full' | 'tile';
-    /** Etiqueta superior cuando variant === 'tile' */
-    kindLabel?: string;
     borderRadius?: number;
     centerOverlay?: ReactNode;
     bottomOverlay?: ReactNode;
@@ -49,12 +46,23 @@ type Props = {
 };
 
 /**
- * Ancho del póster en desktop. Compactado a 185px para dar mayor densidad
- * visual de catálogo cinematográfico (5–6 tarjetas por pantalla).
+ * `kindLabel` solo tiene sentido cuando el shell va en modo `tile` (búsqueda,
+ * listas): es la insignia superior «Serie» / «Película». En modo `full` la
+ * esquina la ocupa el botón de visto o la marca de selección, así que el tipo
+ * impide pasarlo por error.
  */
-export const POSTER_W = 185;
+type Props = BaseProps & (
+    | { variant?: 'full'; kindLabel?: never }
+    | { variant: 'tile'; kindLabel?: string }
+);
 
-export function PosterShell({
+/**
+ * Ancho del póster en desktop. 225px: las tarjetas de los carriles mantienen
+ * presencia (5–6 por pantalla en 16:9) sin dominar el catálogo.
+ */
+export const POSTER_W = 225;
+
+export const PosterShell = memo(function PosterShellBase({
     cover, onClick, width = null, gradient = posterDefault,
     watchedButton, favButton, logo, title, progress = 0, caption,
     selecting = false, selected = false, onContextMenu, contextMenu,
@@ -149,5 +157,5 @@ export function PosterShell({
             {contextMenu}
         </div>
     );
-}
+});
 

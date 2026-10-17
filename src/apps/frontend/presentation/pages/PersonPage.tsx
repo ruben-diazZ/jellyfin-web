@@ -2,7 +2,6 @@ import globalize from 'lib/globalize';
 import { T } from '../theme/tokens';
 import { personVM } from '../../domain/viewModels/PersonViewModel';
 import { useViewModelLoad, useVmSignals } from '../../domain/bridge/useViewModel';
-import type { CastMember } from '../../domain/models';
 import type { Navigate } from '../../app/router';
 import { LoadState } from '../components/controls/LoadState';
 import { Nav } from '../components/layout/Nav';
@@ -15,7 +14,9 @@ type Props = { name: string; navigate: Navigate };
 
 export function PersonPage({ name, navigate }: Props) {
     useViewModelLoad(personVM, (vm) => vm.load(name), [name]);
-    useVmSignals(personVM, (vm) => [vm.shows, vm.movies, vm.details, vm.loading, vm.error]);
+    useVmSignals(personVM, (vm) => [
+        vm.shows, vm.movies, vm.details, vm.loading, vm.error, vm.photo, vm.birthCity
+    ]);
 
     const isWidescreen = useWidescreen();
 
@@ -26,36 +27,14 @@ export function PersonPage({ name, navigate }: Props) {
     const loading = personVM.loading.value;
     const error = personVM.error.value;
 
-    const credits = [...shows, ...movies]
-        .map((item) => item?.cast?.find((c: CastMember) => c?.name === name))
-        .filter((c): c is CastMember => Boolean(c));
-
-    // Foto de la persona — máxima resolución nativa eliminando límites de escala de Jellyfin
-    const rawLocalPhoto = credits.find((c) => Boolean(c?.photo))?.photo;
-    let localPhoto: string | null = null;
-    if (rawLocalPhoto) {
-        try {
-            const u = new URL(rawLocalPhoto);
-            u.searchParams.delete('maxHeight');
-            u.searchParams.delete('maxWidth');
-            u.searchParams.set('quality', '95');
-            localPhoto = u.toString();
-        } catch {
-            localPhoto = rawLocalPhoto.replace(/[?&]max(Height|Width)=\d+/g, '');
-        }
-    }
-    const photo = details?.photo || localPhoto;
+    const photo = personVM.photo.value;
+    const birthCity = personVM.birthCity.value;
 
     const age = details?.age;
     const gender = details?.gender;
     const country = details?.country;
     const countryCode = details?.countryCode;
     const bio = details?.bio;
-    const placeOfBirth = details?.placeOfBirth;
-    let birthCity = placeOfBirth ? placeOfBirth.split(',')[0].trim() : null;
-    if (birthCity && country && birthCity.toLowerCase() === country.toLowerCase()) {
-        birthCity = null;
-    }
 
     // Formatear nombre: First Name en pequeño, Last Name en grande
     const nameParts = name.split(' ');

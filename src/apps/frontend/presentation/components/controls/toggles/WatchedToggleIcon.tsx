@@ -5,6 +5,7 @@
 // hace falta que «completado» se lea de un vistazo sobre una carátula— una
 // insignia circular en su lugar.
 
+import { memo } from 'react';
 import { Ic } from '../../../theme/icons';
 import { IconButton } from '../buttons/IconButton';
 import { WatchedBadge } from '../WatchedBadge';
@@ -21,7 +22,7 @@ type Props = {
     ariaLabel: string;
 };
 
-export function WatchedToggleIcon({
+export const WatchedToggleIcon = memo(function WatchedToggleIconBase({
     active, onClick, size = 18, badge = false, padding, ariaLabel
 }: Props) {
     return (
@@ -29,4 +30,4 @@ export function WatchedToggleIcon({
             {badge && active ? <WatchedBadge size={size} /> : <Ic.Tick size={size} filled={active} />}
         </IconButton>
     );
-}
+});

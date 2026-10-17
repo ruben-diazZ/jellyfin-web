@@ -44,12 +44,15 @@ export function SearchInput({ autoFocus, maxWidth, onKeyDown }: Props) {
         }
     }, [isCategoryMode]);
 
+    // Placeholders por categoría: claves dedicadas evitan concatenaciones del
+    // tipo `Search LABEL...` que no siempre son gramaticalmente correctas al
+    // traducirse (mayúsculas, orden de palabras).
     const getPlaceholder = () => {
         if (!categoryMode) return globalize.translate('SearchPlaceholder');
-        if (categoryMode === 'tipo') return `${globalize.translate('Search')} ${globalize.translate('LabelType').toLowerCase()}...`;
-        if (categoryMode === 'estado') return `${globalize.translate('Search')} ${globalize.translate('LabelStatus').toLowerCase()}...`;
-        if (categoryMode === 'generos') return `${globalize.translate('Search')} ${globalize.translate('Genres').toLowerCase()}...`;
-        if (categoryMode === 'valoracion') return `${globalize.translate('Search')} ${globalize.translate('Rating').toLowerCase()} ${globalize.translate('ExampleRating')}...`;
+        if (categoryMode === 'tipo') return globalize.translate('SearchPlaceholderType');
+        if (categoryMode === 'estado') return globalize.translate('SearchPlaceholderStatus');
+        if (categoryMode === 'generos') return globalize.translate('SearchPlaceholderGenres');
+        if (categoryMode === 'valoracion') return globalize.translate('SearchPlaceholderRating');
         return globalize.translate('SearchPlaceholder');
     };
 

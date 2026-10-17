@@ -5,6 +5,7 @@ import globalize from 'lib/globalize';
 import { T } from '../../theme/tokens';
 import { MovieCard } from '../cards/MovieCard';
 import { DetailHeading } from '../layout/DetailSections';
+import { HorizontalScroller } from '../layout/HorizontalScroller';
 import type { MovieSaga } from '../../../domain/models';
 import type { Navigate } from '../../../app/router';
 
@@ -12,13 +13,15 @@ type Props = {
     saga: MovieSaga;
     currentMovieId: string;
     navigate: Navigate;
+    /** Espacio superior; a 0 cuando ya lo aporta la sección que lo precede. */
+    marginTop?: number;
 };
 
-export function SagaSection({ saga, currentMovieId, navigate }: Props) {
+export function SagaSection({ saga, currentMovieId, navigate, marginTop = 64 }: Props) {
     if (!saga.items || saga.items.length <= 1) return null;
 
     return (
-        <div style={{ marginTop: 64 }}>
+        <div style={{ marginTop }}>
             <DetailHeading
                 title={saga.name}
                 marginBottom={24}
@@ -28,14 +31,11 @@ export function SagaSection({ saga, currentMovieId, navigate }: Props) {
                     {globalize.translate('FranchiseChronology')} ({saga.items.length})
                 </div>
             </DetailHeading>
-            <div style={{
-                display: 'flex',
-                gap: 20,
-                overflowX: 'auto',
-                paddingBottom: 16,
-                paddingTop: 4,
-                scrollbarWidth: 'thin'
-            }}>
+            <HorizontalScroller
+                gap={20}
+                deps={[saga.items]}
+                style={{ paddingBottom: 16, paddingTop: 4, scrollbarWidth: 'thin' }}
+            >
                 {saga.items.map((m, index) => {
                     const isCurrent = m.id === currentMovieId;
                     return (
@@ -93,7 +93,7 @@ export function SagaSection({ saga, currentMovieId, navigate }: Props) {
                         </div>
                     );
                 })}
-            </div>
+            </HorizontalScroller>
         </div>
     );
 }

@@ -1,4 +1,4 @@
-// MobileNav: bottom bar en móvil, rail en tablet, nada en desktop.
+// MobileNav: barra inferior en móvil y tablet, nada en desktop.
 
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -11,21 +11,6 @@ import { MobileNav } from '../MobileNav';
 import { NAV_BOTTOM_VAR, NAV_LEFT_VAR } from '../navMetrics';
 
 const navVar = (name: string) => document.documentElement.style.getPropertyValue(name);
-
-/** matchMedia de mentira: solo casa las queries que se le digan. */
-function stubMedia({ landscape, tall = false }: { landscape: boolean; tall?: boolean }) {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-        matches: query.includes('landscape') ? landscape :
-            query.includes('aspect-ratio') ? tall : false,
-        media: query,
-        onchange: null,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-        dispatchEvent: () => false
-    }));
-}
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -206,11 +191,16 @@ describe('MobileNav', () => {
         expect(host?.querySelector('[aria-current="page"]')).toBeNull();
     });
 
-    it('tablet: variante rail', () => {
-        stubMedia({ landscape: false, tall: true });
+    it('tablet: la barra sigue abajo, no en un rail lateral', () => {
+        // Una tablet vertical ancha (800×1092) antes movía la nav a la
+        // izquierda y desplazaba todo el contenido. Ahora es la misma barra
+        // que en un móvil, cambie la proporción o la orientación.
         document.documentElement.classList.add('layout-mobile', 'layout-tablet');
         render('/');
-        expect(host?.querySelector('nav[data-variant="rail"]')).not.toBeNull();
+
+        expect(host?.querySelector('nav[data-variant="bar"]')).not.toBeNull();
+        expect(navVar(NAV_BOTTOM_VAR)).toContain('72px');
+        expect(navVar(NAV_LEFT_VAR)).toBe('env(safe-area-inset-left, 0px)');
     });
 
     it('móvil: publica el hueco de la píldora en la franja inferior', () => {
@@ -219,27 +209,6 @@ describe('MobileNav', () => {
         // Los segmentos flotan: el hueco es su alto (48) más los dos márgenes.
         expect(navVar(NAV_BOTTOM_VAR)).toContain('72px');
         // Por el lado no reserva nada: solo respeta el safe-area.
-        expect(navVar(NAV_LEFT_VAR)).toBe('env(safe-area-inset-left, 0px)');
-    });
-
-    it('tablet: el hueco se pasa a la franja izquierda', () => {
-        stubMedia({ landscape: false, tall: true });
-        document.documentElement.classList.add('layout-mobile', 'layout-tablet');
-        render('/');
-        expect(navVar(NAV_LEFT_VAR)).toContain('72px');
-        expect(navVar(NAV_BOTTOM_VAR)).toBe('env(safe-area-inset-bottom, 0px)');
-    });
-
-    it('en horizontal la píldora sigue abajo, aunque el ancho sea de tablet', () => {
-        // Girar el móvil pasa el ancho de 390 a 844 y, por ancho, tocaría
-        // rail: la navegación no debe cambiar de sitio al girar.
-        stubMedia({ landscape: true, tall: false });
-        document.documentElement.classList.add('layout-mobile', 'layout-tablet');
-        render('/');
-
-        expect(host?.querySelector('nav[data-variant="bar"]')).not.toBeNull();
-        expect(host?.querySelector('nav[data-variant="rail"]')).toBeNull();
-        expect(navVar(NAV_BOTTOM_VAR)).toContain('72px');
         expect(navVar(NAV_LEFT_VAR)).toBe('env(safe-area-inset-left, 0px)');
     });
 

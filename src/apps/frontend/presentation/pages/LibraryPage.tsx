@@ -43,23 +43,28 @@ export function LibraryPage({ kind, navigate }: Props) {
         kind: isSeries ? 'show' : 'movie'
     })), [items, isSeries]);
 
-    // Registrar los items visibles para que la barra de selección global sepa qué seleccionar en lote
+    // Registrar los items visibles para que la barra de selección global sepa
+    // qué seleccionar en lote. La sincronización (setVisibleItems) corre cada
+    // vez que cambia la rejilla, pero el `stop()` que vacía la selección solo
+    // se lanza al salir de la página o cambiar de tipo (series/películas);
+    // así, un reordenado o un refresh no pierde los items ya marcados.
     useEffect(() => {
         selectionVM.setVisibleItems(selectable);
+    }, [selectable]);
+
+    useEffect(() => {
         return () => {
             selectionVM.setVisibleItems([]);
             selectionVM.stop();
         };
-    }, [selectable]);
+    }, [isSeries]);
 
     const baseTitle = globalize.translate(isSeries ? 'Shows' : 'Movies');
     let pageHeading: string;
     if (loading) {
         pageHeading = baseTitle;
     } else if (items.length === 1) {
-        pageHeading = isSeries ?
-            (baseTitle === 'Series' ? '1 Serie' : '1 Show') :
-            (baseTitle === 'Películas' ? '1 Película' : '1 Movie');
+        pageHeading = globalize.translate(isSeries ? 'ValueOneSeriesTitle' : 'ValueOneMovieTitle');
     } else {
         pageHeading = `${items.length} ${baseTitle}`;
     }
@@ -102,7 +107,7 @@ export function LibraryPage({ kind, navigate }: Props) {
                     emptyTitle={globalize.translate(isSeries ? 'MessageNoShowsYet' : 'MessageNoMoviesYet')}
                     emptyHint={globalize.translate('MessageAddContentAndRescan')}
                 >
-                    <CardGrid minWidth={r.touch ? r.cardW : 200} gap={r.touch ? r.gap : 28}>
+                    <CardGrid minWidth={r.touch ? r.cardW : 230} gap={r.touch ? r.gap : 28}>
                         {isSeries ?
                             libraryVM.sortedShows.value.map((s, i) => (
                                 <LazyCard key={s.id} width={cardWidth} eager={i < EAGER_CARDS}>

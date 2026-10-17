@@ -119,9 +119,16 @@ export function HeroTrailerVideo({
                 <track kind='captions' />
             </video>
 
+            {/* Se pasa 2px por debajo del contenedor (que recorta) a propósito:
+                con alturas fraccionarias (el 40% del viewport en táctil) el
+                degradado puede quedarse una fila corta y asomar el último
+                píxel del vídeo como una línea de color sobre el negro. Al
+                pintar más allá del borde, el tramo que se recorta ya es negro
+                sólido. */}
             <div style={{
-                position: 'absolute', inset: 0, pointerEvents: 'none',
-                background: 'linear-gradient(to bottom, transparent 38%, rgba(0,0,0,0.18) 58%, rgba(0,0,0,0.65) 80%, #000 98%)'
+                position: 'absolute', top: 0, left: 0, right: 0, bottom: -2,
+                pointerEvents: 'none',
+                background: 'linear-gradient(to bottom, transparent 42%, rgba(0,0,0,0.16) 60%, rgba(0,0,0,0.55) 82%, #000 98%)'
             }} />
         </div>
     );

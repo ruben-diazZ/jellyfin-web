@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { T } from '../../theme/tokens';
 import { useResponsive } from '../../theme/responsive';
-import { useScrollY } from '../../../domain/bridge/useScrollY';
+import { useIsScrolled } from '../../../domain/bridge/useScrollY';
 
 type Props = { label?: string; opacity?: number; style?: CSSProperties };
 
@@ -13,8 +13,9 @@ type Props = { label?: string; opacity?: number; style?: CSSProperties };
 // reproducir de las fichas en cuanto la pantalla era corta.
 export function ScrollHint({ label = 'Tu biblioteca', opacity, style }: Props) {
     const r = useResponsive();
-    const y = useScrollY();
-    const vis = y < 80;
+    // `useIsScrolled` solo re-renderiza al cruzar el umbral; `useScrollY`
+    // actualizaba el estado en cada fotograma para acabar calculando un booleano.
+    const vis = !useIsScrolled(80);
     if (r.touch && opacity === undefined) return null;
     const effOpacity = opacity !== undefined ? opacity : (vis ? 1 : 0);
     return (

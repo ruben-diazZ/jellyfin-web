@@ -18,7 +18,7 @@ import globalize from 'lib/globalize';
 
 const GRID: CSSProperties = {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
     gap: 28
 };
 

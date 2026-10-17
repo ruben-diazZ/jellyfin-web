@@ -16,7 +16,7 @@
 // trabajo igual que antes.
 
 import { logger } from '../../shared/logger';
-import { getTitleLanguagePref } from '../preferences/languagePrefs';
+import { getTitleLanguagePref } from '../stores/languagePrefs';
 import { loadSession } from '../session/session';
 import { getPlaybackDecision } from './playback';
 import { getPlaybackContext, preferredTrackIndices } from './playbackContext';

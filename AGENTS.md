@@ -18,22 +18,25 @@ propio, y conviven dos mundos:
 El reproductor de vídeo es propio (`presentation/components/player/` +
 `domain/viewModels/VideoPlayerViewModel.ts`), no el del cliente oficial.
 
-## Comandos
+## Principios de Desarrollo para IA (Código Limpio y Reutilización)
 
-```bash
-bun start           # dev server con HMR en :8080
-bun run build       # build de producción (Vite/Rollup) a dist/
-bun run build:check # tsc --noEmit  ← el typecheck, no lo hace el build
-bun run lint        # eslint
-bun run test        # vitest, una pasada
-bun run build:analyze  # treemap de los chunks en bundle-stats.html
-```
-
-Se usa **bun**, no npm ni yarn (`package.json` lo declara en `engines`).
-
-Antes de dar algo por terminado: `bun run build:check`, `bun run lint` y
-`bun run test`. El build **no** typechequea (Vite transpila sin comprobar
-tipos), así que un `tsc` limpio no es opcional.
+- **Aprovechar lo existente antes de crear:** Inspecciona siempre la base de código
+  antes de programar un nuevo componente, hook, clase, ViewModel o función utilitaria.
+  Si ya existe una pieza creada que resuelve la necesidad (o que se puede extender
+  fácilmente mediante props limpias o variantes), **aprovéchala y reutilízala**.
+- **Código limpio y fácil de entender:** Prioriza la claridad, legibilidad y nombres
+  directos y autoexplicativos. El código debe resultar comprensible a primera vista
+  para cualquier desarrollador del equipo.
+- **Cero sobreingeniería (KISS & YAGNI):** Resuelve el problema de la forma más
+  directa, sencilla y robusta posible. No introduzcas capas de abstracción prematuras,
+  patrones innecesariamente complejos ni wrappers artificiales para casos hipotéticos
+  que no existen hoy.
+- **Evitar duplicación (DRY):** No clones código, tarjetas, carruseles, toggles ni
+  lógica de formateo en varios sitios. Si encuentras duplicación al trabajar en una
+  zona, consolídala sin romper nada.
+- **Preservación total de funcionalidades (No-Regression):** Ninguna refactorización,
+  limpieza o simplificación debe suprimir características, opciones de usuario,
+  atajos de teclado, accesibilidad ni respuestas de la interfaz.
 
 ## Arquitectura del frontend propio
 
@@ -74,7 +77,7 @@ Y esta **avisa** (`warn`), pero se respeta en el código nuevo:
 | Selección fina de señal | `useSignalSelector` | `const title = useSignalSelector(vm.title)` |
 | Estado derivado computado | `computed(() => ...)` en VM | `vm.filteredItems = computed(() => ...)` |
 
-## Estilo
+## Estilo y Convenciones
 
 - **Idiomas, tal como está el repo**: los identificadores, en inglés. Los
   comentarios del frontend propio, **en español** (153 de sus 197 ficheros); el
@@ -90,6 +93,23 @@ Y esta **avisa** (`warn`), pero se respeta en el código nuevo:
   de lint que lo vigile, pero es lo que hace todo el código: un literal en la UI
   se nota.
 - 4 espacios, comillas simples, punto y coma. Lo impone ESLint.
+
+## Comandos y Flujo de Trabajo
+
+```bash
+bun start           # dev server con HMR en :8080
+bun run build       # build de producción (Vite/Rollup) a dist/
+bun run build:check # tsc --noEmit  ← el typecheck, no lo hace el build
+bun run lint        # eslint
+bun run test        # vitest, una pasada
+bun run build:analyze  # treemap de los chunks en bundle-stats.html
+```
+
+Se usa **bun**, no npm ni yarn (`package.json` lo declara en `engines`).
+
+Antes de dar algo por terminado: `bun run build:check`, `bun run lint` y
+`bun run test`. El build **no** typechequea (Vite transpila sin comprobar
+tipos), así que un `tsc` limpio no es opcional.
 
 ## Tests
 

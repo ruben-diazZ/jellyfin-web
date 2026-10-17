@@ -191,12 +191,27 @@ html.layout-tablet body.jf-frontend-active [data-ripple] {
 /* Hueco para la navegación M3 (la clase jfp-has-nav la pone MobileNav al
    montarse, solo con sesión y layout táctil). Desktop: sin clases, cero
    efecto. Las medidas las publica MobileNav como custom properties
-   (navMetrics.ts) porque la píldora flota y su hueco depende del modo: en
-   móvil ocupa la franja de abajo, en tablet la de la izquierda. */
+   (navMetrics.ts) porque la píldora flota: ocupa la franja de abajo en
+   cualquier pantalla táctil, y a la izquierda solo el safe-area. */
 html.layout-mobile body.jf-frontend-active.jfp-has-nav,
 html.layout-tablet body.jf-frontend-active.jfp-has-nav {
     padding-bottom: var(--jfp-nav-bottom, 0) !important;
     padding-left: var(--jfp-nav-left, 0) !important;
+}
+
+/* Ficha de detalle: el documento entero va en negro. La franja que el body
+   reserva para la nav queda POR DEBAJO de la hoja de contenido, y la hoja es
+   transparente: con la paleta dinámica asomaba ahí el color sacado del póster
+   (una banda marrón que cortaba el negro del panel y se veía a veces, según lo
+   que ocupara la pestaña). DetailPageShell marca su raíz con este atributo. */
+html.layout-mobile body.jf-frontend-active:has([data-jfp-detail-page]),
+html.layout-tablet body.jf-frontend-active:has([data-jfp-detail-page]) {
+    background: #000 !important;
+}
+
+html.layout-mobile:has(body.jf-frontend-active [data-jfp-detail-page]),
+html.layout-tablet:has(body.jf-frontend-active [data-jfp-detail-page]) {
+    background: #000 !important;
 }
 
 /* Medidas propias del shell táctil:
@@ -229,9 +244,7 @@ html.layout-tablet body.jf-frontend-active {
     }
 }
 
-/* Entrada de la navegación flotante: sube desde el borde al montarse. El
-   rail lleva su propio keyframe porque va centrado con translateY(-50%) y el
-   fotograma final de una animación `both` machaca el transform en línea. */
+/* Entrada de la navegación flotante: sube desde el borde al montarse. */
 @keyframes jfp-nav-in {
     from {
         opacity: 0;
@@ -241,18 +254,6 @@ html.layout-tablet body.jf-frontend-active {
     to {
         opacity: 1;
         transform: translateY(0);
-    }
-}
-
-@keyframes jfp-rail-in {
-    from {
-        opacity: 0;
-        transform: translate(-16px, -50%);
-    }
-
-    to {
-        opacity: 1;
-        transform: translate(0, -50%);
     }
 }
 
@@ -351,6 +352,14 @@ html.layout-tablet body.jf-frontend-active {
     to { transform: none; }
 }
 
+/* Icono fugaz de pausa/play al tocar el hero durante un tráiler. */
+@keyframes jfp-trailer-fb {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.65); }
+    15%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    65%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2); }
+}
+
 /* Barra de una tarea cuyo porcentaje el servidor aún no ha dicho
    (TaskProgress.tsx). Va y viene para que se vea que sigue viva; el bloque de
    prefers-reduced-motion de abajo la detiene, y entonces la barra se queda
@@ -365,6 +374,24 @@ html.layout-tablet body.jf-frontend-active {
 }
 
 .jfp-fade-in { animation: jfp-fade-in 0.6s ease-out both; }
+
+/* Entrada del contenido de una pestaña de la ficha (DetailTabs). El alto de la
+   hoja lo anima JS; esto es solo el contenido, para que no aparezca de golpe
+   mientras el panel se recoloca. Termina en `transform: none` para no dejar
+   containing block de los `position: fixed` en cuanto acaba. */
+@keyframes jfp-tab-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.jfp-tab-in { animation: jfp-tab-in 0.3s cubic-bezier(0.25, 1, 0.5, 1) both; }
 
 .jfp-hoverlift {
     transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.25, 1), box-shadow 0.28s ease, filter 0.28s ease;

@@ -115,7 +115,7 @@ export function Backdrop({
             {bottomFade && (
                 <div style={{
                     position: 'absolute', inset: 0,
-                    background: 'linear-gradient(to bottom, transparent 38%, rgba(0,0,0,0.18) 58%, rgba(0,0,0,0.65) 80%, #000 98%)'
+                    background: 'linear-gradient(to bottom, transparent 45%, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.25) 65%, rgba(0,0,0,0.60) 78%, rgba(0,0,0,0.88) 90%, #000 100%)'
                 }} />
             )}
             <div style={{
@@ -254,13 +254,12 @@ function FadeLayer({
         <div style={{
             position: 'absolute',
             top: 0, bottom: 0, right: 0,
-            // En tablet el hero va a sangre pero TODO lo demás (el bloque de
-            // texto, las filas de la biblioteca) vive a la derecha del rail.
-            // Si la imagen compone sobre el ancho entero, su centro queda a
-            // media franja del rail del centro de todo lo demás — se ve
-            // descuadrada. La capa se recorta al área útil para que el 50%
-            // de aquí sea el 50% que ve el ojo. La var solo existe con el
-            // rail montado; en móvil es el safe-area y en escritorio, 0.
+            // El hero va a sangre pero TODO lo demás (el bloque de texto, las
+            // filas de la biblioteca) respeta el safe-area lateral. Si la
+            // imagen compone sobre el ancho entero, su centro queda a media
+            // franja del centro de todo lo demás — se ve descuadrada. La capa
+            // se recorta al área útil para que el 50% de aquí sea el 50% que
+            // ve el ojo. La var solo existe con la nav montada; en escritorio, 0.
             left: 'var(--jfp-nav-left, 0px)',
             backgroundImage: `url(${url})`,
             backgroundSize: bgSize,

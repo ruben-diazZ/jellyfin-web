@@ -77,7 +77,7 @@ export {
     countTitleLanguagePrefs,
     clearAllTitleLanguagePrefs,
     type TitleLanguagePref
-} from '../preferences/languagePrefs';
+} from '../stores/languagePrefs';
 export { getSystemInfo, refreshLibrary, type SystemInfo } from './admin';
 export {
     getRunningTasks,

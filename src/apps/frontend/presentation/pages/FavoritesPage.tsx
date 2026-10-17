@@ -84,7 +84,7 @@ export function FavoritesPage({ navigate }: Props) {
 
 function FavSection({
 
-    title, minWidth = 200, children
+    title, minWidth = 230, children
 }: {
     title: string; minWidth?: number; children: ReactNode;
 }) {

@@ -45,16 +45,20 @@ export const SeasonCard = memo(function SeasonCardBase({ show, season, navigate 
             style={{ cursor: 'pointer', width: 230, flex: '0 0 230px' }}
             className='jfp-hoverlift'
         >
-            {/* Una temporada sin póster propio (el proveedor no siempre lo
-                tiene) se queda con el de la serie: es lo que Jellyfin enseña
-                en su sitio, y mejor eso que un rectángulo gris. */}
-            <PosterFrame
-                selected={interactions.selected}
-                style={{
-                    backgroundImage: `url(${season.backdrop ?? show.poster})`,
-                    backgroundSize: 'cover', backgroundPosition: 'center'
-                }}
-            >
+            <PosterFrame selected={interactions.selected}>
+                {/* Una temporada sin póster propio (el proveedor no siempre lo
+                    tiene) se queda con el de la serie: es lo que Jellyfin enseña
+                    en su sitio, y mejor eso que un rectángulo gris. */}
+                <img
+                    src={season.backdrop ?? show.poster}
+                    alt=''
+                    loading='lazy'
+                    decoding='async'
+                    style={{
+                        position: 'absolute', inset: 0, width: '100%', height: '100%',
+                        objectFit: 'cover', objectPosition: 'center'
+                    }}
+                />
                 <div style={{
                     position: 'absolute', inset: 0,
                     background: seasonCard

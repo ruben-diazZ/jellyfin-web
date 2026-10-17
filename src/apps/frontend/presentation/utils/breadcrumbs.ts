@@ -32,7 +32,7 @@ export function buildShowBreadcrumbs(
         return [
             root,
             showCrumb,
-            { label: `Temporada ${season.n}` }
+            { label: globalize.translate('ValueSeason', season.n) }
         ];
     }
 
@@ -41,9 +41,9 @@ export function buildShowBreadcrumbs(
         root,
         showCrumb,
         {
-            label: `Temporada ${season.n}`,
+            label: globalize.translate('ValueSeason', season.n),
             to: { page: 'season', showId: show.id, seasonN: season.n }
         },
-        { label: `Episodio ${episode.n}` }
+        { label: globalize.translate('ValueEpisode', episode.n) }
     ];
 }

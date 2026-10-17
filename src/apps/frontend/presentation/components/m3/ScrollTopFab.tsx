@@ -32,8 +32,7 @@ export function ScrollTopFab() {
         <div style={{
             position: 'fixed',
             right: r.pagePad + 4,
-            // Por encima de la píldora de navegación (móvil) o del rail
-            // (tablet, que no ocupa la franja inferior).
+            // Por encima de la píldora de navegación.
             bottom: aboveNav(12),
             zIndex: 130,
             animation: 'jfp-fade-in 0.2s ease-out both'

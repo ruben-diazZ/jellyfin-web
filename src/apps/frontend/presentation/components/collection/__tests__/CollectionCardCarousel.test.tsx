@@ -56,7 +56,7 @@ describe('CollectionCardCarousel', () => {
 
         const card = host?.querySelector<HTMLElement>('.collectionCardPremium');
         expect(card).toBeTruthy();
-        expect(card?.style.width).toBe('316px');
-        expect(card?.style.flex).toBe('0 0 316px');
+        expect(card?.style.width).toBe('384px');
+        expect(card?.style.flex).toBe('0 0 384px');
     });
 });

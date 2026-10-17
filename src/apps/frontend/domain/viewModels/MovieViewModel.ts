@@ -17,8 +17,8 @@ export class MovieViewModel extends DetailViewModel<Movie> {
             this.saga.value = null;
         }
         await super.load(id, force);
-        if (this.item.value?.id === id) {
-            void this.loadSaga(id);
+        if (this.item.value?.id === id && (!this.saga.value || force)) {
+            await this.loadSaga(id);
         }
     }
 

@@ -4,7 +4,7 @@
 // poder pedir ya las pistas del idioma preferido; hacerlo después obligaría
 // a recargar la fuente nada más empezar.
 
-import type { TitleLanguagePref } from '../preferences/languagePrefs';
+import type { TitleLanguagePref } from '../stores/languagePrefs';
 import { loadSession } from '../session/session';
 import { apiFetch, noSessionError, trimSlash } from './http';
 import { imageUrl } from './images';

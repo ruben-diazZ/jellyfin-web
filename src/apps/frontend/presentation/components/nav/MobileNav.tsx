@@ -5,16 +5,15 @@
 // alarga en píldora con su nombre y los otros dos se quedan en un cuadrado
 // redondeado con solo el icono. Así la navegación ocupa lo justo (y el nombre
 // de dónde estás se lee sin apretar tres etiquetas en una barra).
-//   móvil  (< 600px): abajo, centrados
-//   tablet (≥ 600px) claramente alta EN VERTICAL: apilados a la izquierda;
-//   tablet casi cuadrada: barra inferior centrada, como mobile
-//   cualquier pantalla EN HORIZONTAL: abajo y centrados
 //
-// Por qué el rail solo en vertical: al girar el móvil, el ancho pasa de 390 a
-// 844 y la regla de M3 (rail a partir de 600px de ancho) mandaba la barra al
-// lateral. La navegación se movía de sitio al girar el dispositivo, que es
-// justo lo que no debe pasar; y tumbado sobra ancho y falta alto, así que la
-// píldora de abajo estorba menos que una columna comiéndose el lateral.
+// Siempre abajo y centrados: móvil, tablet, vertical u horizontal. Hubo un
+// rail lateral en la tablet vertical, pero colocaba la navegación en otro sitio
+// según la proporción de la pantalla —una 800×1092 lo tenía y una 943×992 no—,
+// desplazaba todo el contenido a la derecha y en una tablet el pulgar sigue
+// llegando abajo igual que en un móvil. Al girar el móvil pasa lo mismo: el
+// ancho salta de 390 a 844 y la regla de M3 (rail desde 600px) movía la barra
+// al lateral, que es justo lo que no debe pasar.
+//
 // En desktop no renderiza nada (layout null) y el layout actual queda tal
 // cual. El hueco del contenido lo aplica global.css con las custom properties
 // que este componente publica (navMetrics.ts) junto a la clase jfp-has-nav.
@@ -39,7 +38,6 @@ import { useSession } from '../../../domain/bridge/useSession';
 import { searchVM } from '../../../domain/viewModels/SearchViewModel';
 import { useSignalValue } from '../../../domain/bridge/useViewModel';
 import { useMobileTheme } from '../../theme/MobileThemeProvider';
-import { useLandscape, useTallTablet } from '../../theme/responsive';
 import { haptic } from '../../../shared/haptics';
 import {
     NAV_BOTTOM_VAR,
@@ -47,9 +45,7 @@ import {
     NAV_HEIGHT,
     NAV_LEFT_VAR,
     NAV_MARGIN,
-    RAIL_MARGIN,
     SAFE_BOTTOM,
-    SAFE_LEFT,
     navSpace
 } from './navMetrics';
 
@@ -136,8 +132,6 @@ function activeTab(page: Route['page']): string | null {
 
 export function MobileNav() {
     const { layout } = useMobileTheme();
-    const landscape = useLandscape();
-    const tallTablet = useTallTablet();
     const { session } = useSession();
     const location = useLocation();
     const navigate = useNavigate();
@@ -146,13 +140,12 @@ export function MobileNav() {
     const searching = useSignalValue(searchVM.overlayOpen);
 
     const visible = layout !== null && !!session?.accessToken;
-    const isRail = layout === 'tablet' && !landscape && tallTablet;
 
     useLayoutEffect(() => {
         const root = document.documentElement;
         document.body.classList.toggle(NAV_CLASS, visible);
         if (visible) {
-            const space = navSpace(isRail);
+            const space = navSpace();
             root.style.setProperty(NAV_BOTTOM_VAR, space.bottom);
             root.style.setProperty(NAV_LEFT_VAR, space.left);
         } else {
@@ -165,7 +158,7 @@ export function MobileNav() {
             root.style.removeProperty(NAV_BOTTOM_VAR);
             root.style.removeProperty(NAV_LEFT_VAR);
         };
-    }, [visible, isRail]);
+    }, [visible]);
 
     if (!visible) return null;
 
@@ -175,38 +168,25 @@ export function MobileNav() {
         'search' :
         activeTab(pathToRoute(fromAppPath(location.pathname)).page);
 
-    // El contenedor no pinta nada: es solo la fila (o columna) de segmentos.
+    // El contenedor no pinta nada: es solo la fila de segmentos.
     // `fit-content` + márgenes automáticos = ocupa lo justo y va centrado.
-    const navStyle: CSSProperties = isRail ?
-        {
-            position: 'fixed',
-            zIndex: 120,
-            top: '50%',
-            left: `calc(${RAIL_MARGIN}px + ${SAFE_LEFT})`,
-            transform: 'translateY(-50%)',
-            animation: `jfp-rail-in 0.42s ${ENTER_EASING} both`,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: NAV_GAP
-        } :
-        {
-            position: 'fixed',
-            zIndex: 120,
-            left: 0,
-            right: 0,
-            bottom: `calc(${NAV_MARGIN}px + ${SAFE_BOTTOM})`,
-            width: 'fit-content',
-            maxWidth: `calc(100% - ${NAV_MARGIN * 2}px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`,
-            margin: '0 auto',
-            animation: `jfp-nav-in 0.42s ${ENTER_EASING} both`,
-            display: 'flex',
-            alignItems: 'center',
-            gap: NAV_GAP
-        };
+    const navStyle: CSSProperties = {
+        position: 'fixed',
+        zIndex: 120,
+        left: 0,
+        right: 0,
+        bottom: `calc(${NAV_MARGIN}px + ${SAFE_BOTTOM})`,
+        width: 'fit-content',
+        maxWidth: `calc(100% - ${NAV_MARGIN * 2}px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`,
+        margin: '0 auto',
+        animation: `jfp-nav-in 0.42s ${ENTER_EASING} both`,
+        display: 'flex',
+        alignItems: 'center',
+        gap: NAV_GAP
+    };
 
     return (
-        <nav aria-label={globalize.translate('LabelMainNavigation')} data-variant={isRail ? 'rail' : 'bar'} style={navStyle}>
+        <nav aria-label={globalize.translate('LabelMainNavigation')} data-variant='bar' style={navStyle}>
             {TABS.map((tab) => {
                 const isActive = tab.id === active;
                 const label = globalize.translate(tab.key);
@@ -242,7 +222,7 @@ export function MobileNav() {
                             // El activo se estira para dejar sitio a su nombre
                             // y se redondea del todo; los otros dos se quedan
                             // en un cuadrado redondeado del tamaño del icono.
-                            padding: isActive && !isRail ? '0 18px' : 0,
+                            padding: isActive ? '0 18px' : 0,
                             borderRadius: isActive ?
                                 'var(--md-sys-shape-corner-full, 9999px)' :
                                 'var(--md-sys-shape-corner-large, 16px)',
@@ -257,7 +237,7 @@ export function MobileNav() {
                         {tab.icon}
                         {/* La etiqueta solo en el destino activo: es lo que
                             mantiene la navegación en lo justo y necesario. */}
-                        {isActive && !isRail && (
+                        {isActive && (
                             <span style={{
                                 maxWidth: 140,
                                 overflow: 'hidden',

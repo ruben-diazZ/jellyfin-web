@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { SelectableItem } from '../../../domain/viewModels/SelectionViewModel';
 import { MoreButton, type ItemMenuHandle } from './buttons/MoreButton';
@@ -31,6 +31,10 @@ export function useItemContextMenu(opts: Options) {
     const handle = useRef<ItemMenuHandle | null>(null);
     const [armed, setArmed] = useState(false);
     const [pending, setPending] = useState<{ x: number; y: number } | null>(null);
+    // El menú ya montado (no el estado de React) es lo que decide si se abre
+    // en el acto: así `onContextMenu` puede ser estable —misma referencia en
+    // todos los renders— y no anula el `React.memo` de las tarjetas.
+    const armedRef = useRef(false);
 
     useEffect(() => {
         if (!armed || !pending) return;
@@ -38,43 +42,50 @@ export function useItemContextMenu(opts: Options) {
         setPending(null);
     }, [armed, pending]);
 
+    const onContextMenu = useCallback((e: React.MouseEvent) => {
+        // Sin `preventDefault` saldría el menú del navegador encima.
+        e.preventDefault();
+        // Para que el clic derecho sobre una tarjeta anidada no abra
+        // también el menú de la de fuera.
+        e.stopPropagation();
+        const point = { x: e.clientX, y: e.clientY };
+        if (armedRef.current) {
+            handle.current?.openAt(point.x, point.y);
+        } else {
+            armedRef.current = true;
+            setPending(point);
+            setArmed(true);
+        }
+    }, []);
+
+    // Sin memo: el menú ya montado tiene que seguir leyendo las props vivas
+    // (título, cola, episodio siguiente) cuando el item se actualiza.
+    const menu = armed ? (
+        <MoreButton
+            hideTrigger
+            handle={handle}
+            id={opts.id}
+            type={opts.type}
+            itemTitle={opts.itemTitle}
+            queueSubtitle={opts.queueSubtitle}
+            queuePoster={opts.queuePoster}
+            nextEpisodeId={opts.nextEpisodeId}
+            onShuffle={opts.onShuffle}
+            parentListId={opts.parentListId}
+            selectable={opts.selectable === null ? undefined : (opts.selectable ?? {
+                id: opts.id,
+                title: opts.itemTitle,
+                kind: opts.type,
+                poster: opts.queuePoster
+            })}
+            onSelect={opts.onSelect}
+        />
+    ) : null;
+
     return {
         /** Va en el elemento que debe responder al clic derecho. */
-        onContextMenu: (e: React.MouseEvent) => {
-            // Sin `preventDefault` saldría el menú del navegador encima.
-            e.preventDefault();
-            // Para que el clic derecho sobre una tarjeta anidada no abra
-            // también el menú de la de fuera.
-            e.stopPropagation();
-            const point = { x: e.clientX, y: e.clientY };
-            if (armed) {
-                handle.current?.openAt(point.x, point.y);
-            } else {
-                setPending(point);
-                setArmed(true);
-            }
-        },
+        onContextMenu,
         /** Hay que pintarlo dentro de la tarjeta para que el menú exista. */
-        menu: armed ? (
-            <MoreButton
-                hideTrigger
-                handle={handle}
-                id={opts.id}
-                type={opts.type}
-                itemTitle={opts.itemTitle}
-                queueSubtitle={opts.queueSubtitle}
-                queuePoster={opts.queuePoster}
-                nextEpisodeId={opts.nextEpisodeId}
-                onShuffle={opts.onShuffle}
-                parentListId={opts.parentListId}
-                selectable={opts.selectable === null ? undefined : (opts.selectable ?? {
-                    id: opts.id,
-                    title: opts.itemTitle,
-                    kind: opts.type,
-                    poster: opts.queuePoster
-                })}
-                onSelect={opts.onSelect}
-            />
-        ) : null
+        menu
     };
 }

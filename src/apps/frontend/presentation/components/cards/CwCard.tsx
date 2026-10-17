@@ -1,9 +1,9 @@
+import globalize from 'lib/globalize';
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { T } from '../../theme/tokens';
 import { WatchedButton } from '../controls/toggles/WatchedButton';
 import { FavButton } from '../controls/buttons/FavButton';
 import { PlayBtn } from '../controls/buttons/PlayBtn';
-import { SelectionMark } from './SelectionMark';
 import { useResponsive } from '../../theme/responsive';
 import type { Navigate } from '../../../app/router';
 import type { CarouselSlide } from '../../../domain/models';
@@ -20,8 +20,11 @@ type Props = { slide: CarouselSlide; navigate: Navigate };
 export const CwCard = memo(function CwCardBase({ slide, navigate }: Props) {
     const r = useResponsive();
     const { play, prewarm } = usePlayer();
-    // Ancho optimizado a 340px en desktop para mantener proporción áurea con pósters de 185px
-    const w = r.touch ? (r.mobile ? 312 : 364) : 340;
+    // Ancho de 415px en desktop para mantener proporción áurea con los
+    // pósters de 225px y dar presencia a la tarjeta 16:9. En móvil se limita
+    // al viewport para que la tarjeta no se salga de la pantalla.
+    const w = r.touch ? (r.mobile ? 'min(380px, calc(100vw - 24px))' : 442) : 415;
+    const wCss = typeof w === 'number' ? `${w}px` : w;
     const epId = slide.jfEpisodeId ?? slide.id;
     const wKey = slide.season != null && slide.episode != null ?
         episodeKey(slide.id, slide.season as number, slide.episode as number) : slide.id;
@@ -79,14 +82,23 @@ export const CwCard = memo(function CwCardBase({ slide, navigate }: Props) {
 
     // Formato estructurado: "TX · EY · Nombre del episodio" para series, o info para películas
     const epParts: string[] = [];
-    if (slide.season != null) epParts.push(`T${slide.season}`);
-    if (slide.episode != null) epParts.push(`E${slide.episode}`);
+    if (slide.season != null) epParts.push(globalize.translate('ValueShortSeason', slide.season));
+    if (slide.episode != null) epParts.push(globalize.translate('ValueShortEpisode', slide.episode));
     if (slide.episodeTitle) epParts.push(slide.episodeTitle);
-    const epSubtitle = epParts.length > 0 ? epParts.join(' · ') : (slide.year ? `${slide.year} · Película` : slide.title);
+    const epSubtitle = epParts.length > 0 ? epParts.join(' · ') :
+        (slide.year ? `${slide.year} · ${globalize.translate('Movie')}` : slide.title);
 
-    const remainingText = slide.remaining ?
-        (formatRemainingCompact(slide.remaining) || (slide.remaining.includes('min') ? slide.remaining : `${slide.remaining} min`)) :
-        '';
+    let remainingText = '';
+    if (slide.remaining) {
+        const compact = formatRemainingCompact(slide.remaining);
+        if (compact) {
+            remainingText = compact;
+        } else if (slide.remaining.includes('min')) {
+            remainingText = slide.remaining;
+        } else {
+            remainingText = globalize.translate('ValueMinutes', slide.remaining);
+        }
+    }
 
     const [manualState, setManualState] = useState<'rem' | 'end' | null>(null);
 
@@ -147,8 +159,9 @@ export const CwCard = memo(function CwCardBase({ slide, navigate }: Props) {
         <LandscapeCardShell
             cover={slide.backdrop || slide.poster}
             width={w}
-            flex={`0 0 ${w}px`}
+            flex={`0 0 ${wCss}`}
             selected={card.selected}
+            selecting={card.selecting}
             onClick={card.onClick}
             onContextMenu={card.onContextMenu}
             contextMenu={card.contextMenu}
@@ -157,18 +170,14 @@ export const CwCard = memo(function CwCardBase({ slide, navigate }: Props) {
                 scrollSnapAlign: r.touch ? 'start' : undefined
             }}
             topLeft={
-                card.selecting ? (
-                    <SelectionMark selected={card.selected} />
-                ) : (
-                    <WatchedButton
-                        id={wKey}
-                        serverId={slide.jfEpisodeId}
-                        size={16}
-                        badge
-                    />
-                )
+                <WatchedButton
+                    id={wKey}
+                    serverId={slide.jfEpisodeId}
+                    size={16}
+                    badge
+                />
             }
-            topRight={!card.selecting ? <FavButton id={slide.id} size={16} /> : null}
+            topRight={<FavButton id={slide.id} size={16} />}
             centerOverlay={!card.selecting ? (
                 <div
                     style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}

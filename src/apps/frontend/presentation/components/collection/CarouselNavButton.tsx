@@ -3,11 +3,16 @@
 // idénticos y pequeñas variaciones en `top`. Con este componente basta una
 // línea por lado.
 
+import globalize from 'lib/globalize';
+
 import type { CSSProperties } from 'react';
 
 type Props = {
     direction: 'left' | 'right';
     onClick: () => void;
+    /** Si el carril puede moverse en esa dirección. */
+    enabled: boolean;
+    /** Si el usuario ha revelado las flechas (hover o foco). */
     visible: boolean;
     /** Eje vertical del botón; por defecto '50%'. */
     top?: string;
@@ -47,12 +52,18 @@ function ChevronRight() {
     );
 }
 
-export function CarouselNavButton({ direction, onClick, visible, top = '50%' }: Props) {
+export function CarouselNavButton({ direction, onClick, enabled, visible, top = '50%' }: Props) {
     const isLeft = direction === 'left';
+    const shown = enabled && visible;
     return (
         <button
             type='button'
-            aria-label={isLeft ? 'Desplazar a la izquierda' : 'Desplazar a la derecha'}
+            aria-label={globalize.translate(isLeft ? 'Previous' : 'Next')}
+            // Solo se saca del árbol cuando no hay nada que hacer. Si el carril
+            // puede moverse pero las flechas aún no se han revelado, deben seguir
+            // siendo enfocables: el foco las muestra (ver `HorizontalScroller`).
+            aria-hidden={enabled ? undefined : true}
+            tabIndex={enabled ? 0 : -1}
             onClick={onClick}
             style={{
                 ...BASE,
@@ -61,8 +72,9 @@ export function CarouselNavButton({ direction, onClick, visible, top = '50%' }: 
                 ...(isLeft ?
                     { left: -18, borderRadius: '0 8px 8px 0', borderLeft: 'none' } :
                     { right: -18, borderRadius: '8px 0 0 8px', borderRight: 'none' }),
-                opacity: visible ? 1 : 0,
-                pointerEvents: visible ? 'auto' : 'none'
+                visibility: enabled ? 'visible' : 'hidden',
+                opacity: shown ? 1 : 0,
+                pointerEvents: shown ? 'auto' : 'none'
             }}
         >
             {isLeft ? <ChevronLeft /> : <ChevronRight />}

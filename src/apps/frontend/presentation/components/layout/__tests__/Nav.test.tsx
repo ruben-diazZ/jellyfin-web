@@ -96,6 +96,24 @@ describe('Nav (Menú superior minimalista con animaciones)', () => {
         expect(navLinks.style.opacity).toBe('0');
     });
 
+    it('al enfocar un enlace durante el scroll activo, se despliega para no quedar invisible', async () => {
+        await mount(<Nav navigate={() => undefined} />);
+
+        act(() => {
+            window.scrollY = 150;
+            window.dispatchEvent(new Event('scroll'));
+        });
+
+        const navLinks = host?.querySelector('[data-jfp-nav-links]') as HTMLElement;
+        expect(navLinks.style.maxWidth).toBe('0px');
+
+        const firstLink = navLinks.querySelector('button') as HTMLButtonElement;
+        act(() => { firstLink.focus(); });
+
+        expect(navLinks.style.maxWidth).toBe('500px');
+        expect(navLinks.style.opacity).toBe('1');
+    });
+
     it('al detener el desplazamiento, reaparece el texto de la marca pero los enlaces siguen ocultos', async () => {
         await mount(<Nav navigate={() => undefined} />);
 
