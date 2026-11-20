@@ -14,6 +14,13 @@ export function noSessionError(): Error {
     return new Error(globalize.translate('MessageNoSession'));
 }
 
+/** Devuelve el userId de la sesión activa o lanza si no hay sesión. */
+export function getUserIdOrThrow(): string {
+    const session = loadSession();
+    if (!session?.userId) throw noSessionError();
+    return session.userId;
+}
+
 function authHeader(accessToken?: string): string {
     const api = ServerConnections.getApi();
     const parts = [

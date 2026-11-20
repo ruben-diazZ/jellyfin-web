@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react';
 import { Ic } from '../../theme/icons';
 import { T } from '../../theme/tokens';
 import { useResponsive } from '../../theme/responsive';
+import { IconButton } from '../controls/buttons/IconButton';
 
 type ButtonProps = {
     onClick: () => void;
@@ -48,12 +49,12 @@ export function HeroPlayButton({ onClick, onHover, complete, progress = 0, label
             onFocus={() => onHover?.()}
             style={{
                 position: 'relative', overflow: 'hidden',
-                display: 'flex', alignItems: 'center', gap: 10, padding: compact ? '10px 24px' : '14px 28px',
+                display: 'flex', alignItems: 'center', gap: 12, padding: compact ? '12px 27px' : '16px 32px',
                 background: complete ? '#fff' : 'transparent',
                 color: complete ? '#000' : '#fff',
                 border: complete ? 'none' : '1px solid rgba(255,255,255,0.4)',
                 borderRadius: 999, whiteSpace: 'nowrap',
-                fontFamily: T.ui, fontSize: 12, fontWeight: 600, letterSpacing: 0.3,
+                fontFamily: T.ui, fontSize: 14, fontWeight: 600, letterSpacing: 0.3,
                 cursor: 'pointer', transition: 'background .2s ease, border-color .2s ease'
             }}
         >
@@ -66,11 +67,11 @@ export function HeroPlayButton({ onClick, onHover, complete, progress = 0, label
             )}
             <span style={{
                 position: 'relative', zIndex: 1,
-                display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap'
+                display: 'flex', alignItems: 'center', gap: 12, whiteSpace: 'nowrap'
             }}>
                 {complete ?
-                    <Ic.Check size={14} stroke='#000' /> :
-                    <Ic.Play size={14} fill='#fff' />}
+                    <Ic.Check size={16} stroke='#000' /> :
+                    <Ic.Play size={16} fill='#fff' />}
                 {label(hover)}
             </span>
         </button>
@@ -103,43 +104,120 @@ export function HeroActionsRow({ children, myList, extra, more, center, marginTo
             gap: r.touch ? 12 : 18, flexWrap: 'wrap',
             justifyContent: center ? 'center' : undefined
         }}>
-            {children}
-            {extra}
-            {!r.touch && myList && (
-                <>
-                    {myList}
+            {center ? (
+                <div style={{ position: 'relative' }}>
+                    {children}
                     <div style={{
-                        width: 1, height: 26,
-                        background: 'rgba(255,255,255,0.18)', margin: '0 4px'
-                    }} />
+                        position: 'absolute', left: '100%', top: '50%',
+                        transform: 'translateY(-50%)',
+                        marginLeft: PLAY_TO_MORE_GAP,
+                        display: 'flex', alignItems: 'center'
+                    }}>
+                        {more}
+                    </div>
+                </div>
+            ) : (
+                <>
+                    {children}
+                    {extra}
+                    {!r.touch && myList && (
+                        <>
+                            {myList}
+                            <div style={{
+                                width: 1, height: 26,
+                                background: 'rgba(255,255,255,0.18)', margin: '0 4px'
+                            }} />
+                        </>
+                    )}
+                    {more}
                 </>
             )}
-            {more}
         </div>
     );
 }
 
 /**
- * El botón de play anclado al borde inferior del hero, visible solo mientras
- * el trailer está en marcha en vertical: entonces el bloque de texto se
- * desvanece y este botón discreto queda al alcance para volver a la
- * reproducción. Película y serie lo montaban clonado.
+ * Dónde apoya el bloque de texto: `HERO_POS.Esquina` lo deja a 120 px del
+ * borde inferior. Con los altos aproximados de cada layout (géneros→sinopsis,
+ * y 96 del botón), esta es la separación que deja el play centrado en él.
  */
-export function HeroFloatingPlay({ visible, children }: { visible: boolean; children: ReactNode }) {
+const BLOCK_CENTER_BOTTOM_GAP = { touch: 150, desktop: 182 };
+
+/** Vertical reproduciendo: el hero es solo el fotograma y el play va pegado abajo. */
+const OVER_VIDEO_BOTTOM_GAP = 20;
+
+/** Aire entre el play y los tres puntos, que cuelgan a su derecha. */
+const PLAY_TO_MORE_GAP = 20;
+
+type FloatingPlayProps = {
+    visible: boolean;
+    /** Botón de reproducir ya montado: la ficha sabe qué reproduce. */
+    play: ReactNode;
+    /** Menú de opciones de la ficha (el mismo del botón visible). */
+    more: ReactNode;
+    /** Sonido: el icono aparece al pausar o al mover el puntero. */
+    showVolume: boolean;
+    muted: boolean;
+    onToggleMute: () => void;
+    /**
+     * Vertical reproduciendo: el hero se ha encogido al fotograma y no hay
+     * bloque de texto que centrar, así que el play va pegado abajo, sobre el
+     * vídeo.
+     */
+    overVideo?: boolean;
+};
+
+/**
+ * Play flotante del hero mientras corre el tráiler de fondo.
+ *
+ * Con el tráiler puesto, el bloque de texto se va a la esquina inferior
+ * izquierda y la fila de acciones se oculta: el play queda solo, centrado a la
+ * altura del bloque y a su derecha, sin tapar la cara del fotograma. Película y
+ * serie lo montaban clonado.
+ */
+export function HeroFloatingPlay({
+    visible, play, more, showVolume, muted, onToggleMute, overVideo = false
+}: FloatingPlayProps) {
+    const r = useResponsive();
     return (
         <div style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'center',
-            paddingBottom: 5,
-            opacity: visible ? 0.65 : 0,
-            pointerEvents: visible ? 'auto' : 'none',
+            position: 'absolute', inset: 0,
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+            paddingBottom: overVideo ?
+                OVER_VIDEO_BOTTOM_GAP :
+                BLOCK_CENTER_BOTTOM_GAP[r.touch ? 'touch' : 'desktop'],
+            opacity: visible ? 1 : 0,
+            pointerEvents: 'none',
             transition: 'opacity 500ms cubic-bezier(0.25, 1, 0.5, 1)',
             zIndex: 10
         }}>
-            {children}
+            {/* Solo el play entra en el centrado: los tres puntos y el sonido
+                cuelgan a su derecha, fuera del flujo, para que el botón caiga
+                en el mismo eje que el aviso «Detalles». */}
+            <div style={{ position: 'relative', pointerEvents: visible ? 'auto' : 'none' }}>
+                {play}
+                <div style={{
+                    position: 'absolute', left: '100%', top: '50%',
+                    transform: 'translateY(-50%)',
+                    marginLeft: PLAY_TO_MORE_GAP,
+                    display: 'flex', alignItems: 'center'
+                }}>
+                    {more}
+                    <div style={{
+                        opacity: showVolume ? 1 : 0,
+                        pointerEvents: showVolume ? 'auto' : 'none',
+                        transition: 'opacity 400ms ease'
+                    }}>
+                        <IconButton
+                            onClick={onToggleMute}
+                            ariaLabel={muted ? 'Activar sonido' : 'Silenciar'}
+                            style={{ color: 'rgba(255,255,255,0.78)', padding: 8 }}
+                        >
+                            {muted ? <Ic.VolumeOff size={20} /> : <Ic.VolumeUp size={20} />}
+                        </IconButton>
+                    </div>
+                </div>
+            </div>
         </div>
     );
 }

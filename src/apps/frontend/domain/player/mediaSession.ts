@@ -1,18 +1,5 @@
-// Media Session: los controles que pinta el navegador o el sistema —pantalla
-// de bloqueo, notificación, teclas de multimedia, el hub del navegador y la
-// ventana flotante de picture-in-picture— hablando con nuestro <video>.
-//
-// Se activa en todas partes. Durante un tiempo se restringió a mobile/tablet,
-// razonando que en escritorio manda el OSD y no hay superficie del sistema que
-// rellenar; el picture-in-picture desmiente eso, porque saca el vídeo a una
-// ventana con sus propios botones y ESOS botones son estos handlers. Sin
-// registrarlos, en la ventana flotante solo funcionaba play/pausa —que el
-// navegador aplica directo al elemento— y ni el ±10 s ni arrastrar la barra
-// hacían nada.
-//
-// Toda la API se toca dentro de try/catch porque cada navegador soporta un
-// subconjunto distinto y lanzar aquí tumbaría una reproducción que por lo
-// demás va bien.
+// Media Session: controles del sistema (pantalla bloqueo, PiP, teclas multimedia).
+// Entra en try/catch: cada navegador soporta un subconjunto distinto.
 
 /** Lo que la sesión del sistema necesita saber y poder pedirle al reproductor. */
 export type MediaSessionHost = {
@@ -35,27 +22,17 @@ const ACTIONS: MediaSessionAction[] = [
 /** Salto por defecto cuando el sistema no dice cuánto. */
 const DEFAULT_SEEK_OFFSET = 10;
 
-/**
- * Cadencia máxima de `setPositionState`.
- *
- * El spec la sitúa en torno a 1 Hz y los navegadores han empezado a descartar
- * las llamadas que van por encima. El <video> emite `timeupdate` a ~4 Hz, así
- * que sin este freno se publicaban cuatro estados por segundo, tres de ellos
- * tirados a la basura. La superficie del sistema no se queda atrás por esto:
- * el estado lleva `playbackRate` justamente para que interpole entre avisos.
- */
+/** Throttle de setPositionState: ~1 Hz (el navegador rechaza más rápido). */
 const POSITION_MIN_MS = 1000;
 
 export class MediaSessionBinding {
     private active = false;
-    /** Cuándo se publicó el último estado de posición (ver POSITION_MIN_MS). */
-    private lastPositionAt = 0;
-    /** Lo que hace el botón de «siguiente», si es que hay algo detrás. */
-    private nextTrack: (() => void) | null = null;
+    private lastPositionAt = 0; // Timestamp del último setPositionState.
+    private nextTrack: (() => void) | null = null; // Handler del botón «siguiente».
 
     constructor(private host: MediaSessionHost) {}
 
-    /** Publica el item actual y engancha los mandos. */
+    /** Publica item y engancha handlers del sistema. */
     start() {
         if (!('mediaSession' in navigator)) return;
         const ms = navigator.mediaSession;
@@ -65,7 +42,7 @@ export class MediaSessionBinding {
                 title: this.host.title() || 'Jellyfin',
                 artwork: this.host.artwork()
             });
-        } catch { /* MediaMetadata no disponible: seguimos sin carátula */ }
+        } catch { /* MediaMetadata no disponible. */ }
 
         this.set('play', () => this.host.play());
         this.set('pause', () => this.host.pause());
@@ -85,18 +62,10 @@ export class MediaSessionBinding {
     private set(action: MediaSessionAction, handler: MediaSessionActionHandler | null) {
         try {
             navigator.mediaSession.setActionHandler(action, handler);
-        } catch { /* acción no soportada por este navegador */ }
+        } catch { /* Acción no soportada. */ }
     }
 
-    /**
-     * Qué hacer cuando el sistema pide «pista siguiente». Lo pone la View, que
-     * es quien sabe qué viene después —la cola si el usuario encoló algo, y si
-     * no el siguiente episodio— y quien puede navegar hasta ello.
-     *
-     * Con `null` el handler se retira, y entonces el navegador pinta su botón
-     * apagado: es la diferencia entre «no hay siguiente» y un botón que se
-     * puede pulsar y no hace nada.
-     */
+    /** Fija handler para el botón «siguiente» (null = oculta el botón). */
     setNextTrack(handler: (() => void) | null) {
         this.nextTrack = handler;
         this.publishNextTrack();
@@ -108,20 +77,13 @@ export class MediaSessionBinding {
         this.set('nexttrack', handler ? () => handler() : null);
     }
 
-    /** El sistema pinta play o pausa según esto. */
+    /** Actualiza el estado play/pausa del sistema. */
     syncPlayback() {
         if (!this.active) return;
         navigator.mediaSession.playbackState = this.host.paused() ? 'paused' : 'playing';
     }
 
-    /**
-     * Alimenta la barra de progreso de la pantalla de bloqueo, como mucho una
-     * vez por segundo (ver POSITION_MIN_MS).
-     *
-     * `immediate` salta el freno: lo usan los cambios que invalidan el estado
-     * publicado —duración conocida, velocidad distinta, salto— y que por tanto
-     * no pueden esperar a la siguiente ventana.
-     */
+    /** Alimenta barra de progreso; `immediate` salta el throttle. */
     syncPosition({ immediate = false }: { immediate?: boolean } = {}) {
         if (!this.active) return;
         const now = Date.now();
@@ -133,15 +95,14 @@ export class MediaSessionBinding {
         this.lastPositionAt = now;
         try {
             ms.setPositionState(state);
-        } catch { /* valores transitorios inválidos durante un cambio de fuente */ }
+        } catch { /* Valores inválidos durante cambio de fuente. */ }
     }
 
-    /** Borra el item del sistema. Idempotente. */
+    /** Limpia el item del sistema. */
     stop() {
         if (!this.active) return;
         this.active = false;
-        // Se suelta el handler del item que se va: el siguiente lo pone su
-        // View, y hasta entonces no hay «siguiente» que valga.
+        // Suelta el handler para que la siguiente View lo fije.
         this.nextTrack = null;
         const ms = navigator.mediaSession;
         ms.metadata = null;

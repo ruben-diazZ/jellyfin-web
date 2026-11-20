@@ -130,7 +130,6 @@ export function initAdaptiveLayout(): () => void {
 export function resetAdaptiveLayout(): void {
     if (onResize) {
         window.removeEventListener('resize', onResize);
-        window.removeEventListener('orientationchange', onResize);
     }
     bodyObserver?.disconnect();
     if (resizeTimer !== null) clearTimeout(resizeTimer);

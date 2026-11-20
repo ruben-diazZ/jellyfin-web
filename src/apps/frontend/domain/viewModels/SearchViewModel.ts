@@ -1,13 +1,5 @@
-// ViewModel de la búsqueda: query + filtros como signals y resultados como
-// computed. Toda la lógica de filtrado vive aquí; la View solo pinta.
-//
-// Los resultados salen de dos sitios. El catálogo cargado se filtra en el
-// navegador, que responde a cada tecla sin ir a la red; y en paralelo se le
-// pregunta al servidor, que además de ignorar acentos y mayúsculas ve las
-// bibliotecas que este frontend no lista. Lo que trae el servidor y no estaba
-// cargado se añade al final.
-//
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Search with query/filters as signals, results as computed. Local catalog filtered in-browser;
+// server results (with accent-insensitive search) appended. MVVM: no React or presentation layer.
 
 import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -34,11 +26,7 @@ export type {
 
 const CATALOG_TTL_MS = 60_000;
 
-/**
- * Un título del catálogo con la marca de qué es. `kind` y no `_type`: así el
- * resultado cumple `CatalogItem` tal cual y las tarjetas lo pintan sin
- * conocer este ViewModel.
- */
+// Catalog item with kind field (not _type) so results comply with CatalogItem for card rendering.
 export type SearchResult =
     | (Show & { kind: 'show' })
     | (Movie & { kind: 'movie' })
@@ -76,8 +64,7 @@ export class SearchViewModel {
     get remote() { return this.remoteManager.remote; }
     get searching() { return this.remoteManager.searching; }
 
-    // Los stores de favoritos/vistos notifican por eventos del DOM; estos
-    // contadores los convierten en dependencias reactivas del computed.
+    // Fav/watched stores use DOM events; these counters make them reactive dependencies for computed.
     private favsVersion = signal(0);
     private watchedVersion = signal(0);
 
@@ -142,7 +129,7 @@ export class SearchViewModel {
     private guarded = guardedLoad(this.loading, undefined, this.loads).guarded;
     private lastLoadedAt = 0;
 
-    /** Carga la biblioteca real para buscar sobre ella (si hay sesión). */
+    // Load library to search over (if session exists); respects TTL unless forced.
     async load(opts: { force?: boolean } = {}) {
         if (!this.api.session.load()?.accessToken) return;
         const now = Date.now();
@@ -172,7 +159,7 @@ export class SearchViewModel {
     private activeSubs = 0;
     private cleanupEvents: (() => void) | null = null;
 
-    /** Suscribe el VM a favoritos/vistos y a las mutaciones. Devuelve cleanup. */
+    // Subscribe VM to fav/watched stores and mutations; return cleanup function.
     start(): () => void {
         if (typeof window === 'undefined') return () => {};
 

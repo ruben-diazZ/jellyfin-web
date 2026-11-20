@@ -23,7 +23,7 @@ export type MediaStreamInfo = {
     path?: string;
 };
 
-import { extractTrickplay, type TrickplayData } from './playbackContext';
+import { extractTrickplay, resolveTrickplayRaw, type TrickplayData } from './trickplay';
 
 export type PlaybackDecision = {
     kind: 'direct' | 'hls';
@@ -179,11 +179,7 @@ async function negotiatePlayback(
     const activeAudioIndex = src.DefaultAudioStreamIndex ?? opts.audioStreamIndex;
     const activeSubtitleIndex = src.DefaultSubtitleStreamIndex ?? opts.subtitleStreamIndex;
 
-    const trickplayRaw = src.Trickplay
-        ?? (src as unknown as Record<string, unknown>).trickplay
-        ?? data.Trickplay
-        ?? (data as unknown as Record<string, unknown>).trickplay;
-    const trickplay = extractTrickplay(itemId, src.Id, trickplayRaw);
+    const trickplay = extractTrickplay(itemId, src.Id, resolveTrickplayRaw(src, data));
 
     const common = {
         playSessionId: data.PlaySessionId,
@@ -296,6 +292,11 @@ export function settlePlaybackReports(): Promise<void> {
         pendingStopReport,
         new Promise<void>((resolve) => setTimeout(resolve, 2000))
     ]);
+}
+
+/** Wrapper para los fetches de catálogo que deben esperar al stop en vuelo. */
+export function withSettledPlayback<T>(load: () => Promise<T>): Promise<T> {
+    return settlePlaybackReports().then(load);
 }
 
 export async function reportPlaybackStop(

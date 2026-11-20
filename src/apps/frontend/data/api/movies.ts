@@ -1,9 +1,9 @@
 import type { Movie, MovieSaga } from '../models';
-import { loadSession } from '../session/session';
 import { movieKey } from '../stores/itemKeys';
 import { WATCHED } from '../stores/watchedStore';
 import { isDeleted, itemGoneError } from './deleted';
-import { apiFetch, fetchUserItems, noSessionError } from './http';
+import { loadSession } from '../session/session';
+import { apiFetch, fetchUserItems, getUserIdOrThrow } from './http';
 import {
     directorsOf,
     hasLocalTrailer,
@@ -54,10 +54,9 @@ export async function getMovie(id: string): Promise<Movie> {
     // nada útil. Ver deleted.ts.
     if (isDeleted(id)) throw itemGoneError();
     await settlePlaybackReports();
-    const session = loadSession();
-    if (!session?.userId) throw noSessionError();
+    const userId = getUserIdOrThrow();
     const item = await apiFetch<JFItem>(
-        `/Users/${session.userId}/Items/${id}?Fields=${FIELDS_DETAIL}`
+        `/Users/${userId}/Items/${id}?Fields=${FIELDS_DETAIL}`
     );
     const movie = mapMovie(item);
     // Sincroniza el store local con lo que dice el server.

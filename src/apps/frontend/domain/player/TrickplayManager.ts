@@ -1,9 +1,9 @@
 import { signal } from '@preact/signals-core';
-import type { TrickplayData, TrickplayThumbnail } from '../../data/api/playbackContext';
+import type { TrickplayData, TrickplayThumbnail } from '../../data/api/trickplay';
 import type { ApiService } from '../../data/api/ApiService';
 
 export class TrickplayManager {
-    /** Datos de Trickplay para previsualización de fotogramas al arrastrar la barra. */
+    /** Frame thumbnail data for scrubbing preview. */
     trickplay = signal<TrickplayData | null>(null);
 
     constructor(private api: ApiService) {}

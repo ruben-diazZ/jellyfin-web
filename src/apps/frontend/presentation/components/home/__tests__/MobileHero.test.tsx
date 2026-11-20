@@ -249,10 +249,11 @@ describe('MobileHero', () => {
         render(false, [slide({ type: 'new', kind: 'movie', year: 2025 })]);
         const labels = [...(host?.querySelectorAll('button') ?? [])]
             .map((b) => b.getAttribute('aria-label'));
-        // Título, play y el menú de opciones: nada que navegar en una novedad.
-        // El aria-label del play ahora pasa por globalize; el setup de test
-        // carga el diccionario en-US, así que es 'Play' (no 'Reproducir').
-        expect(labels).toEqual(['The Batman', 'Play', 'More']);
+        // Título, play, menú de opciones y sonido (montado para el fundido,
+        // oculto en reposo): nada que navegar en una novedad. El aria-label
+        // del play ahora pasa por globalize; el setup de test carga el
+        // diccionario en-US, así que es 'Play' (no 'Reproducir').
+        expect(labels).toEqual(['The Batman', 'Play', 'More', 'Activar sonido']);
     });
 
     it('aplica opacidad y traslación de contenido durante la transición de scroll', () => {
@@ -402,6 +403,23 @@ describe('MobileHero', () => {
         const compact = logos[1].parentElement as HTMLElement;
         expect(compact.style.display).toBe('flex');
         expect(compact.querySelector('button[aria-label="Continue watching"]')).not.toBeNull();
+    });
+
+    it('pausado, centra el play en el eje del logo y cuelga el sonido a su derecha', () => {
+        renderTrailer({ isPaused: true });
+        const logos = [...(host?.querySelectorAll('button[aria-label="The Batman"]') ?? [])];
+        const compact = logos[1].parentElement as HTMLElement;
+        const play = compact.querySelector('button[aria-label="Continue watching"]') as HTMLElement;
+        // PlayBtn monta un <div> propio; la fila es su abuelo.
+        const row = play.parentElement?.parentElement as HTMLElement;
+        const mute = compact.querySelector('button[aria-label="Activar sonido"]') as HTMLElement;
+
+        // La fila ocupa todo el ancho y centra solo el play.
+        expect(row.style.width).toBe('100%');
+        expect(row.style.justifyContent).toBe('center');
+        // El sonido va fuera del flujo: si compartiera la fila, su ancho
+        // desplazaría el play a la izquierda y dejaría de caer bajo el logo.
+        expect(mute.parentElement?.style.position).toBe('absolute');
     });
 
     it('asoma el logo al pulsar un control y lo esconde solo, refrescando la cuenta', () => {

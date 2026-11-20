@@ -209,9 +209,6 @@ function AuthedApp() {
             }
 
             window.scrollTo(0, target);
-            if (document.scrollingElement) document.scrollingElement.scrollTop = target;
-            document.documentElement.scrollTop = target;
-            document.body.scrollTop = target;
         };
         reset();
         pageRef.current?.focus();

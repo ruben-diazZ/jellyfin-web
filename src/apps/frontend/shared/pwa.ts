@@ -29,23 +29,33 @@ function notify() {
 
 /**
  * Captura beforeinstallprompt para mostrar nuestro banner M3 en su lugar.
- * Idempotente; se llama una vez desde AppLayout.
+ * Idempotente; devuelve cleanup para que AppLayout lo registre al desmontar.
  */
-export function initPwa(): void {
-    if (initialized) return;
+export function initPwa(): () => void {
+    if (initialized) return () => {};
     initialized = true;
-    window.addEventListener('beforeinstallprompt', (e) => {
+
+    const onBeforeInstall = (e: Event) => {
         // En desktop no hacemos e.preventDefault() para que el navegador muestre
         // su icono en la barra de direcciones, pero guardamos el evento por si
         // la ventana se encoge a tamaño móvil.
         if (currentMobileLayout()) e.preventDefault();
         deferredPrompt = e as BeforeInstallPromptEvent;
         notify();
-    });
-    window.addEventListener('appinstalled', () => {
+    };
+    const onAppInstalled = () => {
         deferredPrompt = null;
         notify();
-    });
+    };
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+
+    return () => {
+        window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+        window.removeEventListener('appinstalled', onAppInstalled);
+        initialized = false;
+    };
 }
 
 export function hasInstallPrompt(): boolean {

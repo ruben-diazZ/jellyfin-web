@@ -1,6 +1,4 @@
-// ViewModel del detalle de serie. Sirve a ShowPage, SeasonPage y EpisodePage
-// (las tres consumen el mismo Show completo con temporadas y episodios).
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Show detail VM: serves ShowPage, SeasonPage, EpisodePage with full show+seasons+episodes.
 
 import { apiService } from '../../data/api/ApiService';
 import type { Show } from '../../data/models';
@@ -9,7 +7,7 @@ import { DetailViewModel } from './DetailViewModel';
 export class ShowViewModel extends DetailViewModel<Show> {
     show = this.item;
 
-    /** Show cargado solo si coincide con la id pedida (evita datos rancios). */
+    /** Return show only if id matches (prevents stale data). */
     showFor(id: string): Show | null {
         return this.itemFor(id);
     }
@@ -23,8 +21,7 @@ export class ShowViewModel extends DetailViewModel<Show> {
     }
 }
 
-/** ¿El item mutado es la serie, una de sus temporadas o uno de sus episodios? */
-
+/** Check if mutated item belongs to show (show, season, or episode). */
 function belongsToShow(show: Show, itemId: string): boolean {
     if (itemId === show.id) return true;
     return show.seasons.some((season) =>

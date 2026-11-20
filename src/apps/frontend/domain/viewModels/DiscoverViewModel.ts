@@ -1,9 +1,5 @@
-// ViewModel de las pantallas que enseñan un recorte del catálogo bajo un
-// sujeto: el género, la persona y el título del que colgar los «más como
-// esto». Las tres cargan lo mismo —series y películas de una consulta— y solo
-// cambian en qué le piden al servidor, así que comparten clase y se instancian
-// una vez por sitio: cada instancia lleva su propio estado y su propia carrera.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Discover views (genre, person, similar). Reusable per subject with independent state.
+// MVVM rule: no React imports.
 
 import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -15,8 +11,7 @@ import { CatalogViewModel } from './CatalogViewModel';
 type CatalogQuery = (api: ApiService, subject: string) => Promise<CatalogSlice>;
 
 export class DiscoverViewModel extends CatalogViewModel {
-    /** El último sujeto cargado: el género, el nombre o el id de la ficha. */
-    subject = signal<string | null>(null);
+    subject = signal<string | null>(null); // Genre, person, or item ID.
 
     constructor(private api: ApiService, private query: CatalogQuery) {
         // Estas pantallas siempre cargan al montar.
@@ -24,9 +19,7 @@ export class DiscoverViewModel extends CatalogViewModel {
     }
 
     async load(subject: string) {
-        // Al cambiar de sujeto se vacía antes de pedir: si no, durante la
-        // carga se vería la filmografía del actor anterior bajo el nombre
-        // nuevo, que parece un dato y no una espera.
+        // Clear on subject change to avoid showing stale data.
         if (this.subject.peek() !== subject) {
             this.subject.value = subject;
             this.shows.value = [];
@@ -43,7 +36,7 @@ export class DiscoverViewModel extends CatalogViewModel {
                 this.movies.value = slice.movies;
             },
             () => {
-                // Con un fallo no se deja a medias lo del sujeto anterior.
+                // Clear on error to avoid partial state.
                 this.shows.value = [];
                 this.movies.value = [];
             }

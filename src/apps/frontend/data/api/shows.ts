@@ -2,12 +2,11 @@
 // ShowPage → SeasonPage → EpisodePage flow can navigate without re-fetching.
 
 import type { Episode, Season, Show } from '../models';
-import { loadSession } from '../session/session';
 import { episodeKey } from '../stores/itemKeys';
 import { WATCHED } from '../stores/watchedStore';
 import { showCache } from './cache';
 import { isDeleted, itemGoneError } from './deleted';
-import { apiFetch, fetchUserItems, noSessionError } from './http';
+import { apiFetch, fetchUserItems, getUserIdOrThrow } from './http';
 import { imageUrl } from './images';
 import {
     directorsOf,
@@ -120,9 +119,7 @@ export async function getShow(id: string): Promise<Show> {
     // La sesión se lee ANTES de mirar el caché: el usuario forma parte de la
     // clave, y capturarlo aquí evita que un cambio de cuenta a media petición
     // haga que el `catch` de abajo borre la entrada de otra cuenta.
-    const session = loadSession();
-    if (!session?.userId) throw noSessionError();
-    const { userId } = session;
+    const userId = getUserIdOrThrow();
     const cached = showCache.get(userId, id);
     if (cached) return cached;
     const p = (async () => {
@@ -167,16 +164,15 @@ export async function getShow(id: string): Promise<Show> {
 }
 
 async function getSeasonsWithEpisodes(showId: string): Promise<Season[]> {
-    const session = loadSession();
-    if (!session?.userId) throw noSessionError();
+    const userId = getUserIdOrThrow();
     // Dos peticiones fijas (temporadas + TODOS los episodios) en vez de
     // 1 + N por temporada; los episodios se agrupan por ParentIndexNumber.
     const [seasonData, epData] = await Promise.all([
         apiFetch<{ Items: JFItem[] }>(
-            `/Shows/${showId}/Seasons?userId=${session.userId}&Fields=Overview,ImageTags`
+            `/Shows/${showId}/Seasons?userId=${userId}&Fields=Overview,ImageTags`
         ),
         apiFetch<{ Items: JFItem[] }>(
-            `/Shows/${showId}/Episodes?userId=${session.userId}&Fields=Overview,ImageTags,RunTimeTicks,PremiereDate,MediaSources,MediaStreams,People`
+            `/Shows/${showId}/Episodes?userId=${userId}&Fields=Overview,ImageTags,RunTimeTicks,PremiereDate,MediaSources,MediaStreams,People`
         )
     ]);
 

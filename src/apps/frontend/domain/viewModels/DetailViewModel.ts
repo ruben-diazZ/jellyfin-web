@@ -1,7 +1,5 @@
-// Clase base para ViewModels de detalle de entidad (ShowViewModel, MovieViewModel).
-// Comparte la gestión del signal de item, estado de carga, errores, gone,
-// control de concurrencia con LoadGuard y suscripción a mutaciones del servidor.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Base class for detail views (shows, movies). Shared state and mutation subscription.
+// MVVM rule: no React imports.
 
 import { signal, type Signal } from '@preact/signals-core';
 import type { ApiService } from '../../data/api/ApiService';
@@ -10,10 +8,7 @@ import { mutationOnLoad } from './utils/mutationSubscription';
 
 export abstract class DetailViewModel<T extends { id: string }> extends LoadableViewModel {
     item: Signal<T | null> = signal<T | null>(null);
-    /**
-     * Id de la entidad que se acaba de borrar. La ficha lo observa para irse.
-     */
-    gone = signal<string | null>(null);
+    gone = signal<string | null>(null); // ID of deleted item (view unmounts).
 
     private ensureSubscribed: () => void;
 
@@ -34,7 +29,7 @@ export abstract class DetailViewModel<T extends { id: string }> extends Loadable
         });
     }
 
-    /** Entidad cargada solo si coincide con la id solicitada. */
+    // Returns item only if ID matches request.
     itemFor(id: string): T | null {
         const it = this.item.value;
         return it && it.id === id ? it : null;
@@ -43,10 +38,10 @@ export abstract class DetailViewModel<T extends { id: string }> extends Loadable
     protected abstract fetchItem(id: string): Promise<T>;
     protected abstract belongsToItem(current: T, itemId: string): boolean;
 
-    /** Datos de pre-visualización síncronos si existen (ej. PROTO_DATA). */
+    // Optional sync proto data (e.g., PROTO_DATA).
     protected getInitialProto?(id: string): T | undefined;
 
-    /** Permite a la subclase decidir si reutiliza el caché en memoria sin re-fetch. */
+    // Allow subclass to decide cache reuse.
     protected canReuseCached?(cached: T, id: string, force: boolean): boolean;
 
     async load(id: string, force = false): Promise<void> {

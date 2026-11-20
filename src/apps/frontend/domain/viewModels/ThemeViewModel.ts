@@ -1,7 +1,4 @@
-// ViewModel del tema M3 para mobile/tablet. Regla MVVM: sin React ni
-// presentation/. El MobileThemeProvider (presentation) lee estos signals y
-// materializa las CSS custom properties; en desktop nadie los consume y el
-// tema actual queda intacto.
+// M3 theme VM: signals consumed by MobileThemeProvider to apply CSS custom properties.
 
 import { computed, signal } from '@preact/signals-core';
 
@@ -19,8 +16,6 @@ import {
     type ThemePrefs
 } from '../../data/stores/themeStore';
 
-// Las Views consumen estos tipos a través del ViewModel (presentation no
-// puede importar de data/).
 export type { SeedSource, ThemeMode };
 
 type Store = Pick<typeof THEME_STORE, 'load' | 'save'>;
@@ -32,19 +27,12 @@ type SyncApi = {
 const DEFAULT_SYNC: SyncApi = { get: getServerThemePrefs, save: saveServerThemePrefs };
 
 export class ThemeViewModel {
-    /** Preferencia del usuario: dark | light | system. */
     mode = signal<ThemeMode>('dark');
-
-    /** Estado de prefers-color-scheme; lo alimenta el provider. */
     systemDark = signal(true);
-
-    /** Seed #rrggbb activa (manual o dinámica); null = seed por defecto. */
     seed = signal<string | null>(null);
-
-    /** 'manual' congela la seed elegida en Ajustes: el dynamic color no pisa. */
     seedSource = signal<SeedSource>('auto');
 
-    /** Esquema efectivo que el provider materializa en CSS. */
+    /** Effective scheme (system, dark, or light) applied by provider. */
     scheme = computed<'dark' | 'light'>(() => (
         this.mode.value === 'system' ?
             (this.systemDark.value ? 'dark' : 'light') :
@@ -61,18 +49,14 @@ export class ThemeViewModel {
         this.seedSource.value = prefs.seedSource;
     }
 
-    /** Override manual del usuario. Persiste y se sube al server. */
+    /** User override; persisted locally and synced to server. */
     setMode(mode: ThemeMode) {
         if (!isThemeMode(mode) || mode === this.mode.value) return;
         this.mode.value = mode;
         this.persist(true);
     }
 
-    /**
-     * Seed elegida a mano en Ajustes; `null` devuelve el mando al dynamic
-     * color. Se sube al server, y mientras sea manual el backdrop deja de
-     * cambiar el color.
-     */
+    /** Manual seed from Settings; null restores auto dynamic color. Synced to server. */
     setSeed(seed: string | null) {
         if (seed !== null && !isSeedColor(seed)) return;
         const normalized = seed ? seed.toLowerCase() : null;
@@ -83,12 +67,7 @@ export class ThemeViewModel {
         this.persist(true);
     }
 
-    /**
-     * Dynamic color: seed extraída del backdrop visible. Persiste solo en
-     * local — el carrusel del hero rota cada pocos segundos y no queremos
-     * un POST al server por rotación. Con una seed manual elegida no hace
-     * nada: quien la eligió no quiere que la imagen se la cambie.
-     */
+    /** Auto seed from visible backdrop; local only (no server post on hero rotation); ignored if manual. */
     applyDynamicSeed(seed: string) {
         if (this.seedSource.value === 'manual') return;
         if (!isSeedColor(seed)) return;
@@ -98,22 +77,19 @@ export class ThemeViewModel {
         this.persist(false);
     }
 
-    /** Trae la preferencia guardada en el server (si existe) y la aplica. */
+    /** Fetch and apply server-saved theme preference. */
     async pullFromServer(): Promise<void> {
         try {
             const remote = await this.sync.get();
             if (!remote) return;
             if (isThemeMode(remote.mode)) this.mode.value = remote.mode;
-            // Al server solo suben las seeds elegidas a mano (las dinámicas se
-            // guardan en local), así que una seed remota es, por definición,
-            // una elección del usuario en otro dispositivo.
             if (isSeedColor(remote.seed)) {
                 this.seed.value = remote.seed.toLowerCase();
                 this.seedSource.value = 'manual';
             }
             this.persist(false);
         } catch {
-            // Sin red o server sin la preferencia: manda la copia local.
+            // Offline or no server pref: use local copy.
         }
     }
 
@@ -126,7 +102,7 @@ export class ThemeViewModel {
         this.store.save(prefs);
         if (push) {
             this.sync.save({ mode: prefs.mode, seed: prefs.seed }).catch(() => {
-                // Offline: localStorage ya tiene la preferencia.
+                // Offline: localStorage has preference.
             });
         }
     }

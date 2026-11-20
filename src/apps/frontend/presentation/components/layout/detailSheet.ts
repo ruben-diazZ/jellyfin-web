@@ -26,12 +26,10 @@
 export const DETAIL_SHEET_TOP_RATIO = 0.48;
 
 /**
- * Fracción táctil: en móvil portrait el panel baja un poco más para que el
- * bloque del hero (logo, metadatos, play) quede más centrado visualmente en
- * pantallas cortas (≤ 425 px). No puede superar 0.55 sin violar
- * DETAIL_SHEET_REST_RATIO con el hero al 75 %.
+ * Fracción táctil: en táctil se baja el tope para que las pestañas queden
+ * pegadas al trailer (que es más corto en portrait).
  */
-export const DETAIL_SHEET_TOP_RATIO_TOUCH = 0.54;
+export const DETAIL_SHEET_TOP_RATIO_TOUCH = 0.40;
 
 /** Hueco entre el bloque del hero y el borde superior del panel. */
 export const DETAIL_SHEET_GAP = 20;

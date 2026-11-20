@@ -1,5 +1,4 @@
-// Enlace de eventos del elemento <video> y documento con el VideoPlayerViewModel.
-// Extraído de VideoPlayerViewModel para reducir tamaño y modularizar el reproductor.
+// Binds <video> and document events to player state.
 
 import globalize from 'lib/globalize';
 import type { Signal } from '@preact/signals-core';
@@ -108,7 +107,7 @@ export class PlayerEventBinding {
 
         host.pipAvailable.value =
             typeof video.requestPictureInPicture === 'function'
-            // eslint-disable-next-line compat/compat -- feature-detect de PiP
+            // eslint-disable-next-line compat/compat -- feature-detect
             && !!document.pictureInPictureEnabled;
         on('enterpictureinpicture', () => { host.pipActive.value = true; });
         on('leavepictureinpicture', () => { host.pipActive.value = false; });

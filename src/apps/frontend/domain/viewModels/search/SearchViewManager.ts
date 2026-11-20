@@ -21,7 +21,7 @@ export class SearchViewManager {
         this.filters.reset();
     };
 
-    /** Los filtros actuales, listos para guardarlos como vista. */
+    /** Current filters ready to save as a view. */
     currentView(name: string): Omit<SavedView, 'id'> {
         return buildCurrentView(name, {
             typeFilters: this.filters.typeFilters.value,
@@ -32,11 +32,7 @@ export class SearchViewManager {
         });
     }
 
-    /**
-     * Aplica una vista guardada. Los filtros se validan contra los valores
-     * que el VM entiende: una vista vieja puede apuntar a un filtro que ya no
-     * existe, y aplicarla a ciegas dejaría la búsqueda en un estado imposible.
-     */
+    /** Apply a saved view, validating filters against current understood values. */
     applyView(view: SavedView) {
         const state = extractAppliedViewFilters(view);
         this.filters.typeFilters.value = state.typeFilters;

@@ -11,7 +11,7 @@ export class VideoFilters {
 
     attach(video: HTMLVideoElement) {
         this.video = video;
-        // Restaurar la velocidad de reproducción al nuevo <video>
+        // Restore playback rate when video el is reused.
         if (this.playbackRate.value !== 1) {
             video.defaultPlaybackRate = this.playbackRate.value;
             video.playbackRate = this.playbackRate.value;
@@ -27,8 +27,7 @@ export class VideoFilters {
         const r = clamp(rate, 0.25, 3);
         const v = this.video;
         if (v) {
-            // load() (recarga por cambio de pista) resetea playbackRate al valor
-            // de defaultPlaybackRate — fijando ambos, la velocidad sobrevive.
+            // Set both: load() resets playbackRate to defaultPlaybackRate.
             v.defaultPlaybackRate = r;
             v.playbackRate = r;
         }
@@ -39,7 +38,7 @@ export class VideoFilters {
         this.aspectRatio.value = mode;
     };
 
-    /** Ajusta el brillo del vídeo (filtro CSS). No baja de 0.15 (negro total). */
+    /** Sets video brightness via CSS filter. Min 0.15 to avoid complete black. */
     setBrightness = (value: number) => {
         this.brightness.value = clamp(value, 0.15, 1);
     };

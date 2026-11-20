@@ -1,12 +1,5 @@
-// Chromecast contra el receptor propio de Jellyfin. A diferencia del Default
-// Media Receiver, el receptor de Jellyfin habla con el servidor por su cuenta:
-// le mandamos credenciales + el id del item y él resuelve PlaybackInfo,
-// transcode y subtítulos. Por eso funciona con contenido que aquí exigiría
-// HLS/MSE, donde la Remote Playback API del navegador no puede hacer nada.
-//
-// El id de la app receptora sale de la configuración del usuario
-// (CastReceiverId), igual que en el cliente oficial.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Chromecast with Jellyfin's custom receiver (self-resolves playback, transcoding, subtitles).
+// MVVM rule: no React imports.
 
 import { signal } from '@preact/signals-core';
 
@@ -22,11 +15,9 @@ type CastState = 'unavailable' | 'disconnected' | 'connecting' | 'connected';
 type CastCommand = 'PlayNow' | 'Unpause' | 'Pause' | 'Stop' | 'Seek';
 
 export class CastViewModel {
-    /** Hay al menos un receptor Cast alcanzable en la red. */
-    available = signal(false);
+    available = signal(false); // At least one receiver found on network.
     state = signal<CastState>('unavailable');
-    /** Nombre del receptor conectado, para el OSD. */
-    deviceName = signal<string | null>(null);
+    deviceName = signal<string | null>(null); // For OSD display.
     error = signal<string | null>(null);
 
     private session: CastSession | null = null;
@@ -34,10 +25,7 @@ export class CastViewModel {
 
     constructor(private api: ApiService) {}
 
-    /**
-     * Carga el SDK e inicializa la sesión Cast. Idempotente y silencioso: si
-     * no hay soporte, el usuario simplemente no ve el botón.
-     */
+    // Load Cast SDK and initialize session. Silent if unsupported.
     async init(): Promise<void> {
         if (this.initialized) return;
         this.initialized = true;
@@ -47,15 +35,13 @@ export class CastViewModel {
 
         const receiverId = await this.receiverId();
         if (!receiverId) {
-            // Sin receptor configurado no hay nada que lanzar. El servidor
-            // trae uno por defecto, así que esto solo pasa si lo han vaciado.
-            logger.warn('[cast] el usuario no tiene CastReceiverId configurado');
+            logger.warn('[cast] no CastReceiverId configured');
             return;
         }
 
         const config = new cast.ApiConfig(
             new cast.SessionRequest(receiverId),
-            // Auto-join: si ya había una sesión (recarga de página), se reengancha.
+            // Auto-join on page reload.
             (session) => this.adoptSession(session),
             (availability) => {
                 this.available.value = availability === cast.ReceiverAvailability.AVAILABLE;
@@ -73,7 +59,7 @@ export class CastViewModel {
         });
     }
 
-    /** Abre el selector de dispositivos del navegador. */
+    // Open device selector.
     prompt = async (): Promise<void> => {
         const cast = await loadCastSender();
         if (!cast) return;
@@ -82,14 +68,14 @@ export class CastViewModel {
         cast.requestSession(
             (session) => this.adoptSession(session),
             (err) => {
-                // El usuario cerrando el diálogo también llega por aquí.
+                // User cancellation also goes here.
                 this.state.value = this.available.value ? 'disconnected' : 'unavailable';
-                logger.debug('[cast] requestSession cancelado o fallido', err);
+                logger.debug('[cast] requestSession cancelled or failed', err);
             }
         );
     };
 
-    /** Manda el item al receptor. Requiere una sesión activa. */
+    // Send item to receiver. Requires active session.
     async playItem(itemId: string, startTicks = 0): Promise<void> {
         await this.send('PlayNow', {
             items: [{ Id: itemId }],
@@ -101,7 +87,7 @@ export class CastViewModel {
     unpause = () => this.send('Unpause');
     seek = (positionTicks: number) => this.send('Seek', undefined, { positionTicks });
 
-    /** Cierra la sesión y devuelve la reproducción a este navegador. */
+    // Stop casting and return playback to this browser.
     stopCasting = async (): Promise<void> => {
         const session = this.session;
         if (!session) return;
@@ -126,13 +112,12 @@ export class CastViewModel {
     private onReceiverMessage(raw: string) {
         try {
             const message = JSON.parse(raw) as { type?: string };
-            // El receptor avisa de errores de reproducción y de conexión; el
-            // resto de mensajes son estado que aquí no pintamos.
+            // Only handle playback and connection errors.
             if (message.type === 'playbackerror' || message.type === 'connectionerror') {
                 this.error.value = message.type;
             }
         } catch {
-            // Mensaje no-JSON del receptor: ignorable.
+            // Non-JSON message, ignore.
         }
     }
 
@@ -142,10 +127,7 @@ export class CastViewModel {
         this.state.value = this.available.value ? 'disconnected' : 'unavailable';
     }
 
-    /**
-     * Envía un comando por el canal de Jellyfin. El receptor necesita las
-     * credenciales en CADA mensaje: no guarda sesión propia.
-     */
+    // Send command via Jellyfin namespace (receiver requires credentials per message).
     private async send(
         command: CastCommand,
         options?: Record<string, unknown>,
@@ -162,8 +144,7 @@ export class CastViewModel {
             options,
             userId: auth.userId,
             accessToken: auth.accessToken,
-            // localhost no es alcanzable desde el Chromecast: es la trampa
-            // clásica de esta integración y conviene avisar en consola.
+            // localhost unreachable from Chromecast; warn in console.
             serverAddress: auth.serverUrl,
             serverId: auth.serverId,
             deviceId: this.api.playback.getDeviceId(),

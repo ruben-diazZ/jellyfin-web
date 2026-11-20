@@ -3,9 +3,8 @@
 // si todo está vacío para que la Home siempre tenga qué mostrar.
 
 import type { CarouselSlide, CatalogItem, Show } from '../models';
-import { loadSession } from '../session/session';
-import { apiFetch, noSessionError } from './http';
-import { backdropUrls, firstImageUrl, hasLocalTrailer, logoUrl, mapCatalogItem, posterUrl } from './itemMapping';
+import { apiFetch, getUserIdOrThrow } from './http';
+import { backdropUrls, firstImageUrl, hasLocalTrailer, logoUrl, mapCatalogItem, posterUrl, watchedFraction } from './itemMapping';
 import { cachedList } from './listCache';
 import { emitListsRefreshed } from './mutations';
 import { settlePlaybackReports } from './playback';
@@ -42,9 +41,7 @@ async function fetchResume(limit: number): Promise<CarouselSlide[]> {
     // El stop del reproductor puede seguir en vuelo al aterrizar aquí; sin
     // esperar, /Items/Resume devuelve la posición vieja.
     await settlePlaybackReports();
-    const session = loadSession();
-    if (!session?.userId) throw noSessionError();
-    const uid = session.userId;
+    const uid = getUserIdOrThrow();
     const resume = await apiFetch<{ Items: JFItem[] }>(
         // ImageTags/BackdropImageTags explícitos: sin ellos no podemos
         // construir URLs con tag y el hero se queda con imágenes cacheadas.
@@ -54,14 +51,11 @@ async function fetchResume(limit: number): Promise<CarouselSlide[]> {
     const slides: CarouselSlide[] = [];
 
     for (const it of resume.Items ?? []) {
-        let pct = (it.UserData?.PlayedPercentage ?? 0) / 100;
-        if (!pct && it.UserData?.PlaybackPositionTicks && it.RunTimeTicks) {
-            pct = it.UserData.PlaybackPositionTicks / it.RunTimeTicks;
-        }
+        const pct = watchedFraction(it);
         // Seguir viendo: limitado únicamente a contenido con progreso activo (entre 1% y 95%).
-        if (pct < 0.01 || pct > 0.95 || it.UserData?.Played) {
-            continue;
-        }
+        // watchedFraction devuelve 1 para items marcados como vistos (Played=true),
+        // así que pct > 0.95 ya los filtra sin necesitar la comprobación extra.
+        if (pct < 0.01 || pct > 0.95) continue;
         const runtimeMin = ticksToExactMinutes(it.RunTimeTicks);
         const remaining = runtimeMin ? String(Math.max(1, Math.round((1 - pct) * runtimeMin))) : '';
         if (it.SeriesId) {
@@ -158,11 +152,10 @@ async function fetchLatest(kind?: 'show' | 'movie', limit = 12): Promise<Catalog
 
 /** Últimos añadidos de un tipo. El cuerpo era idéntico para serie y película. */
 async function fetchLatestOf(kind: 'show' | 'movie', limit: number): Promise<CatalogItem[]> {
-    const session = loadSession();
-    if (!session?.userId) throw noSessionError();
+    const userId = getUserIdOrThrow();
     const includeItemTypes = kind === 'show' ? 'Series' : 'Movie';
     const items = await apiFetch<JFItem[]>(
-        `/Users/${session.userId}/Items/Latest?IncludeItemTypes=${includeItemTypes}&Limit=${limit}&Fields=${FIELDS_LIST}`
+        `/Users/${userId}/Items/Latest?IncludeItemTypes=${includeItemTypes}&Limit=${limit}&Fields=${FIELDS_LIST}`
     ).catch(() => [] as JFItem[]);
     return items.map((it) => mapCatalogItem(it, kind));
 }

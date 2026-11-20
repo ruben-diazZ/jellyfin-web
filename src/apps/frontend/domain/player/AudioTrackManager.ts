@@ -4,7 +4,7 @@ import type { TitlePreferences } from './titlePreferences';
 
 export class AudioTrackManager {
     audioTracks = signal<MediaStreamInfo[]>([]);
-    /** Índice del stream de audio activo (índice Jellyfin, no posición). */
+    /** Jellyfin stream index (not array position). */
     selectedAudio = signal<number | null>(null);
 
     constructor(

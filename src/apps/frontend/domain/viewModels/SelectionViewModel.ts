@@ -1,9 +1,4 @@
-// Selección múltiple sobre una rejilla de items, con acciones en lote.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
-//
-// Guarda los items enteros (no solo ids) porque las acciones los necesitan:
-// encolar quiere título y póster, y marcar como visto quiere la clave del
-// store local, que no es el id del servidor.
+// Multi-select grid with batch actions; stores full items (needed by actions).
 
 import { computed, signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -12,7 +7,7 @@ import { QUEUE } from '../../data/stores/queueStore';
 import { WATCHED } from '../../data/stores/watchedStore';
 import { FAVS } from '../../data/stores/favsStore';
 
-/** Lo mínimo que la selección necesita saber de un item. */
+/** Minimum item data needed for selection actions. */
 export type SelectableItem = {
     id: string;
     title: string;
@@ -33,39 +28,22 @@ export function toSelectableItem(item: any): SelectableItem {
     };
 }
 
-/**
- * Clave del item en el store local de «visto».
- *
- * Las películas van prefijadas y las series no: es la convención que ya usan
- * las tarjetas y los botones, y cambiarla aquí desincronizaría el estado que
- * ve el usuario al instante del que se guarda.
- */
+/** Key for item in local watched store (movies prefixed, shows not). */
 export function watchedKey(item: SelectableItem): string {
     if (item.watchedKey) return item.watchedKey;
     return item.kind === 'movie' ? movieKey(item.id) : item.id;
 }
 
 export class SelectionViewModel {
-    /** Modo selección activo: las tarjetas pasan a alternar en vez de navegar. */
     selecting = signal(false);
     selected = signal<SelectableItem[]>([]);
-    /** Items visibles en la pantalla actual para «seleccionar todo». */
     visibleItems = signal<SelectableItem[]>([]);
-    /** Una acción en lote en curso; la barra se deshabilita mientras tanto. */
     busy = signal(false);
 
     count = computed(() => this.selected.value.length);
     empty = computed(() => this.selected.value.length === 0);
 
-    /**
-     * Índice por id de lo marcado.
-     *
-     * Es un `computed` y no un `Set` mantenido a mano para que siga siendo
-     * derivado de `selected` (única fuente de verdad) y reactivo. Cada tarjeta
-     * de la rejilla pregunta por el suyo en cada cambio de selección: con el
-     * `.some()` de antes eso era O(n²) por click, y así es O(n) una vez —
-     * el `computed` se recalcula una sola vez y se cachea.
-     */
+    /** Index of selected items by id; computed for O(n) lookup vs O(n²) .some() per card. */
     selectedIds = computed(() => new Set(this.selected.value.map((i) => i.id)));
 
     constructor(private api: ApiService) {}
@@ -81,7 +59,7 @@ export class SelectionViewModel {
             [...current, item];
     }
 
-    /** Entra en modo selección. Opcionalmente con un primer item ya marcado. */
+    /** Enter selection mode, optionally with first item selected. */
     start(item?: SelectableItem) {
         this.selecting.value = true;
         this.selected.value = item ? [item] : [];
@@ -99,33 +77,21 @@ export class SelectionViewModel {
         this.selected.value = [];
     }
 
-    /** Sale del modo selección y olvida lo marcado. */
+    /** Exit selection mode and clear selection. */
     stop() {
         this.selecting.value = false;
         this.selected.value = [];
     }
 
-    /**
-     * Marca (o desmarca) todo lo seleccionado.
-     *
-     * El store local se actualiza primero para que la rejilla responda al
-     * instante, y se revierte entero si el servidor falla — igual que hacen
-     * los botones de «visto» de una tarjeta suelta.
-     */
+    /** Mark selected as watched (local then server); revert on failure. Sequential to avoid overload. */
     async markWatched(watched: boolean): Promise<void> {
         const items = this.selected.value;
         if (items.length === 0) return;
         const keys = items.map(watchedKey);
-        // Cómo estaba CADA clave antes del lote. Revertir con
-        // `setMany(keys, !watched)` era incorrecto: dejaba en `!watched`
-        // también las que ya venían así, de modo que un fallo del servidor al
-        // marcar como vistas cinco series desmarcaba las que ya lo estaban.
         const before = keys.filter((key) => WATCHED.has(key));
         this.busy.value = true;
         WATCHED.setMany(keys, watched);
         try {
-            // En serie, no en paralelo: son N peticiones de escritura contra
-            // un servidor doméstico.
             for (const item of items) {
                 await this.api.items.markPlayed(item.id, watched);
             }
@@ -138,7 +104,7 @@ export class SelectionViewModel {
         }
     }
 
-    /** Encola todo lo seleccionado, en el orden en que se marcó. */
+    /** Queue all selected items in selection order. */
     enqueue(): number {
         const items = this.selected.value;
         for (const item of items) {
@@ -152,7 +118,7 @@ export class SelectionViewModel {
         return items.length;
     }
 
-    /** Añade etiquetas a todo lo seleccionado, sin quitar las que ya tuvieran. */
+    /** Add tags to all selected items without removing existing ones. */
     async addTags(tags: string[]): Promise<number> {
         const items = this.selected.value;
         if (items.length === 0 || tags.length === 0) return 0;
@@ -165,12 +131,7 @@ export class SelectionViewModel {
         }
     }
 
-    /**
-     * Marca (o desmarca) como favorito todo lo seleccionado.
-     *
-     * El store local FAVS se actualiza primero para que la interfaz responda al
-     * instante, y se revierte si el servidor falla.
-     */
+    /** Mark selected as favorite (local then server); revert on failure. */
     async markFavorite(favorite: boolean): Promise<void> {
         const items = this.selected.value;
         if (items.length === 0) return;
@@ -193,10 +154,7 @@ export class SelectionViewModel {
         }
     }
 
-    /**
-     * Borra del servidor todos los items seleccionados.
-     * Devuelve cuántos se borraron.
-     */
+    /** Delete all selected items from server; returns count deleted. */
     async deleteSelected(): Promise<number> {
         const items = this.selected.value;
         if (items.length === 0) return 0;

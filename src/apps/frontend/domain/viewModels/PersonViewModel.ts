@@ -1,7 +1,5 @@
-// ViewModel de la pantalla de Persona (ficha de actor, director, etc.).
-// Combina la filmografía local en la biblioteca y los metadatos reales
-// (biografía, fechas, edad, país y enlaces externos).
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Person profile combining local library filmography with metadata (biography, dates, links).
+// MVVM: This class does not import React or presentation layer modules.
 
 import { computed, signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -15,11 +13,7 @@ export class PersonViewModel extends CatalogViewModel {
     name = signal<string | null>(null);
     details = signal<PersonMetadata | null>(null);
 
-    /**
-     * Apariciones de la persona en toda la biblioteca local. Primero series,
-     * después películas, para que la foto destacada venga de un rol fijo
-     * cuando exista.
-     */
+    // Person appearances in library (shows first, then movies, for consistent photo selection).
     credits = computed<CastMember[]>(() => {
         const n = this.name.value;
         if (!n) return [];
@@ -28,11 +22,7 @@ export class PersonViewModel extends CatalogViewModel {
             .filter((c): c is CastMember => Boolean(c));
     });
 
-    /**
-     * Mejor foto disponible: la de los metadatos oficiales tiene prioridad;
-     * si no, se saca del primer crédito que traiga foto y se normaliza la
-     * URL para evitar los límites de escala que Jellyfin añade por defecto.
-     */
+    // Best available photo: official metadata first, then first credit photo with normalized URL (no Jellyfin scale limits).
     photo = computed<string | null>(() => {
         const official = this.details.value?.photo;
         if (official) return official;
@@ -40,10 +30,7 @@ export class PersonViewModel extends CatalogViewModel {
         return raw ? normalizePhotoUrl(raw) : null;
     });
 
-    /**
-     * Ciudad de nacimiento sin el país — si la coma solo trae el mismo país,
-     * se evita mostrarlo dos veces («Madrid · España» vs «España · España»).
-     */
+    // Birth city without country suffix if country already shown (avoid duplication).
     birthCity = computed<string | null>(() => {
         const place = this.details.value?.placeOfBirth;
         if (!place) return null;
@@ -70,7 +57,7 @@ export class PersonViewModel extends CatalogViewModel {
                 this.loading.value = true;
                 this.error.value = null;
 
-                // Pedimos en paralelo el catálogo de la biblioteca y los metadatos reales
+                // Fetch library filmography and metadata in parallel.
                 const catalogPromise = this.api.discover.getByPerson(name);
                 const metadataPromise = this.api.person.getPersonMetadata(name);
 
@@ -90,12 +77,7 @@ export class PersonViewModel extends CatalogViewModel {
     }
 }
 
-/**
- * Las URLs de foto que devuelve Jellyfin vienen capadas por `maxHeight`/
- * `maxWidth`. Para la ficha de persona queremos el original a máxima
- * resolución, así que se eliminan esos parámetros y se fuerza `quality=95`.
- * El fallback de regex es por si la URL no es parseable por `URL` (data:, etc.).
- */
+// Remove Jellyfin's maxHeight/maxWidth scale limits and set quality=95 for high-res photos (fallback regex for unparseable URLs).
 function normalizePhotoUrl(raw: string): string {
     try {
         const u = new URL(raw);

@@ -33,6 +33,14 @@ type MenuOptions = Parameters<typeof useItemContextMenu>[0];
  */
 export const PAUSED_TRAILER_REVERT_MS = 5000;
 
+function usePausedTrailerDismiss(paused: boolean, delayMs: number, dismiss: () => void) {
+    useEffect(() => {
+        if (!paused) return;
+        const timer = setTimeout(dismiss, delayMs);
+        return () => clearTimeout(timer);
+    }, [paused, delayMs, dismiss]);
+}
+
 type Options = {
     /** Ajustes del hero elegidos por el usuario (posición, cantidad de info, scrim). */
     hero?: HeroTweaks;
@@ -112,11 +120,13 @@ export function useDetailHeroHeader({
     // Pasada la pausa, se suelta el tráiler: la ficha vuelve al estado anterior
     // al primer play (imagen fija y bloque completo), no se queda a medias.
     const dismissTrailer = trailer.dismiss;
-    useEffect(() => {
-        if (!pausedBelowVideo) return;
-        const timer = setTimeout(dismissTrailer, PAUSED_TRAILER_REVERT_MS);
-        return () => clearTimeout(timer);
-    }, [pausedBelowVideo, dismissTrailer]);
+    usePausedTrailerDismiss(pausedBelowVideo, PAUSED_TRAILER_REVERT_MS, dismissTrailer);
+
+    // En escritorio pausado también se descarta tras 8 s: el usuario pulsó pausa
+    // (o el tráiler pausó solo) y no volvió a interactuar; la ficha regresa a
+    // su imagen fija en vez de quedarse a medias indefinidamente.
+    const pausedDesktop = !isMobilePortrait && isTrailerActive && trailer.isPaused;
+    usePausedTrailerDismiss(pausedDesktop, 8000, dismissTrailer);
 
     const blockStyle: CSSProperties = {
         display: 'flex',
@@ -135,16 +145,13 @@ export function useDetailHeroHeader({
     };
 
     // Si el tráiler arranca en vertical, el hero se encoge a 16:9 para que el
-    // contenido suba y el play flotante quede justo debajo del vídeo. Los 12px
-    // de más dejan el botón un poco por debajo del backdrop. Pausado, el alto
-    // lo calcula HeroFrame con el bloque ya medido.
     // Sin tráiler: 75 % de alto (antes 70 %) para mostrar más backdrop y que el
     // bloque de contenido quede más abajo —con más imagen visible por encima— al
     // seguir anclado justo sobre el panel (que arranca al 48 % de pantalla).
     const portraitHeight = isTrailerActive && !pausedBelowVideo ?
-        'calc(56.25vw + 12px)' :
+        '75vw' :
         'calc(var(--jfp-viewport-h, 100vh) * 75 / 100)';
-    const portraitBackdropHeight = isTrailerActive ? '56.25vw' : 'calc(var(--jfp-viewport-h, 100vh) * 0.70)';
+    const portraitBackdropHeight = isTrailerActive ? '75vw' : 'calc(var(--jfp-viewport-h, 100vh) * 0.70)';
 
     const mobile = mobileFrame && isMobilePortrait;
 

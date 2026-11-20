@@ -1,8 +1,4 @@
-// ViewModel del reproductor de vídeo. Controla un HTMLVideoElement nativo
-// (DirectPlay o HLS vía hls.js) usando la capa de playback propia del
-// frontend: PlaybackInfo del servidor, subtítulos VTT externos y reporting
-// de progreso para que "continuar viendo" funcione.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Video player VM: controls native HTMLVideoElement with custom playback layer (DirectPlay/HLS, subtitles, progress reporting).
 
 import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -27,11 +23,7 @@ import { PlaybackEngine } from '../player/PlaybackEngine';
 
 const VOLUME_KEY = 'jfp-volume';
 
-/**
- * Marca de propiedad del <video>: el elemento lo comparten todas las
- * instancias del VM que pasen por él (remontajes, HMR). Quien lo tenga
- * marcado es el único que puede limpiarlo.
- */
+/** Video ownership marker: only owner can clean up after multiple VM instances. */
 type OwnedVideo = HTMLVideoElement & { jfpOwner?: number };
 
 function videoOwner(video: HTMLVideoElement): number | undefined {
@@ -40,24 +32,10 @@ function videoOwner(video: HTMLVideoElement): number | undefined {
 
 let nextInstanceId = 0;
 
-/**
- * Granularidad con la que se publica la posición, en segundos.
- *
- * El <video> emite `timeupdate` a ~4 Hz, y publicar cada uno repintaba el OSD
- * entero cuatro veces por segundo para mover la barra una fracción de píxel.
- * Al segundo entero el reloj sigue siendo exacto (es lo que enseña la
- * etiqueta) y la barra avanza en pasos de 1 s: sobre un capítulo de 40 min,
- * un 0,04% de su ancho.
- *
- * Quien necesita la posición REAL (reportar progreso, reanudar, saltar) lee
- * `video.currentTime` y no este signal.
- */
+/** Publish time only on 1-second steps (not every 4Hz timeupdate) to reduce OSD repaints. */
 const TIME_STEP_SECONDS = 1;
 
 export class VideoPlayerViewModel {
-    // Los colaboradores con estado propio. Se declaran ANTES que los
-    // signals públicos porque estos delegan en ellos, y los inicializadores de
-    // campo corren en orden de declaración.
     private readonly segments = new SegmentTracker();
     private readonly prefs = new TitlePreferences(() => this.api.session.load()?.userId ?? '');
     private readonly autoNext = new AutoNextTracker(
@@ -71,9 +49,6 @@ export class VideoPlayerViewModel {
     private readonly trickplayMgr: TrickplayManager;
     private readonly audioTracksMgr: AudioTrackManager;
     private engine!: PlaybackEngine;
-
-    // Estado observable que la View pinta. `currentTime` va redondeado al
-    // segundo: ver TIME_STEP_SECONDS.
     currentTime = signal(0);
     duration = signal(0);
     /**
@@ -94,62 +69,28 @@ export class VideoPlayerViewModel {
     title = signal('');
     get audioTracks() { return this.audioTracksMgr.audioTracks; }
     subtitleTracks = this.subtitles.subtitleTracks;
-    /** Índice del stream de audio activo (índice Jellyfin, no posición). */
     get selectedAudio() { return this.audioTracksMgr.selectedAudio; }
-    /** Índice del subtítulo activo, o null = desactivados. */
     selectedSubtitle = this.subtitles.selectedSubtitle;
-    /** URL del VTT activo (solo subtítulos de texto). La View pinta <track>. */
     subtitleUrl = this.subtitles.subtitleUrl;
-    /** Desfase manual de subtítulos en segundos (ej. +0.5s o -0.5s). */
     subtitleOffset = this.subtitles.subtitleOffset;
-    /** Modo y tiempo restante del temporizador de apagado. */
     sleepTimerMode = this.sleepTimer.mode;
     sleepTimerRemaining = this.sleepTimer.remainingSeconds;
-    /** Datos de Trickplay para previsualización de fotogramas al arrastrar la barra. */
     get trickplay() { return this.trickplayMgr.trickplay; }
 
     playbackRate = this.filters.playbackRate;
     aspectRatio = this.filters.aspectRatio;
     brightness = this.filters.brightness;
-    /** El navegador soporta Picture-in-Picture (Firefox no expone la API). */
     pipAvailable = signal(false);
     pipActive = signal(false);
-    /**
-     * Hay receptores de Remote Playback (Chromecast en Chrome, AirPlay en
-     * Safari) alcanzables para la fuente actual. Con transcode HLS (MSE)
-     * Chrome no permite remoting y esto queda en false.
-     */
     castAvailable = this.cast.castAvailable;
     castState = this.cast.castState;
 
-    /**
-     * Segmento (intro, créditos, resumen…) que contiene la posición actual, o
-     * null, y la lista completa para la barra de progreso. Los mantiene
-     * `SegmentTracker`; se reexponen aquí para que la View siga leyendo todo
-     * del ViewModel.
-     */
     activeSegment = this.segments.active;
     segmentList = this.segments.list;
-    /**
-     * Capítulos del item, para dividir la barra de progreso y poder saltar a
-     * uno por su nombre. Vacío si el fichero no trae capítulos.
-     */
     chapters = signal<ItemChapter[]>([]);
-    /**
-     * Episodio siguiente y avance del aviso que lo anuncia mientras corren
-     * los créditos. Los mantiene `AutoNextTracker`.
-     */
     nextEpisode = this.autoNext.next;
     autoNextProgress = this.autoNext.progress;
-    /**
-     * Sube a true cuando la reproducción llega al final. La View lo usa para
-     * encadenar con la cola; el VM no navega (regla MVVM).
-     */
     ended = signal(false);
-    /**
-     * Idiomas recordados para este título (la serie entera si es un episodio)
-     * y si el item es un episodio. Los mantiene `TitlePreferences`.
-     */
     titlePref = this.prefs.pref;
     titleIsSeries = this.prefs.isSeries;
 
@@ -167,12 +108,7 @@ export class VideoPlayerViewModel {
     /** Identifica a esta instancia como dueña del <video> (ver OwnedVideo). */
     private readonly instanceId = ++nextInstanceId;
 
-    /**
-     * Los controles que pinta el navegador o el sistema fuera de nuestro OSD:
-     * la pantalla de bloqueo y la notificación en un móvil, y en escritorio la
-     * ventana flotante de picture-in-picture, las teclas de multimedia y el
-     * hub del navegador. Se activa al abrir un item, en cualquier layout.
-     */
+    /** System controls: lock screen, PiP window, media keys, browser hub. */
     private mediaSession = new MediaSessionBinding({
         title: () => this.title.value,
         artwork: () => ([192, 512] as const).flatMap((size) => {
@@ -183,9 +119,6 @@ export class VideoPlayerViewModel {
         position: () => {
             const duration = this.duration.value;
             if (!Number.isFinite(duration) || duration <= 0) return null;
-            // Del <video> y no del signal: ese va cuantizado al segundo para
-            // la View (ver TIME_STEP_SECONDS) y aquí interesa la posición
-            // exacta, que es la que interpola la pantalla de bloqueo.
             const position = this.video?.currentTime ?? 0;
             return {
                 duration,
@@ -195,7 +128,7 @@ export class VideoPlayerViewModel {
         },
         play: () => {
             const v = this.video;
-            if (v?.paused) void v.play().catch(() => { /* autoplay denegado */ });
+            if (v?.paused) void v.play().catch(() => { /* autoplay denied */ });
         },
         pause: () => { this.video?.pause(); },
         seekBy: (delta) => this.seekBy(delta),
@@ -229,10 +162,7 @@ export class VideoPlayerViewModel {
 
     private eventBinding = new PlayerEventBinding();
 
-    /**
-     * Conecta el VM al <video> y su contenedor (para fullscreen). La View lo
-     * llama al montar; devuelve el cleanup para el desmontaje.
-     */
+    /** Attach VM to video element and container; returns cleanup function. */
     attach(video: HTMLVideoElement, container: HTMLElement): () => void {
         this.engineVideo = video;
         this.engine['state'].video = video;
@@ -281,15 +211,12 @@ export class VideoPlayerViewModel {
         return () => this.close();
     }
 
-    /** Carga y reproduce un item. startTicks reanuda desde esa posición. */
+    /** Load and play item; startTicks resumes from that position. */
     async open(itemId: string, opts: { startTicks?: number; title?: string } = {}) {
         await this.engine.open(itemId, opts);
     }
 
-    /** Olvida los idiomas recordados de este título: a partir de la próxima reproducción vuelve a mandar la preferencia del usuario. */
     clearTitlePref = this.prefs.clear;
-
-    /** El usuario descarta el aviso: no vuelve en este episodio. */
     dismissAutoNext = this.autoNext.dismiss;
 
     // ── Comandos ────────────────────────────────────────────────────────────
@@ -344,32 +271,22 @@ export class VideoPlayerViewModel {
         }
     };
 
-    /**
-     * Salto pedido por el usuario (barra, flechas, capítulos, mandos del
-     * sistema). Devuelve la oferta de saltar los tramos que el destino deja
-     * por delante: si vuelves a la intro, el botón tiene que estar ahí otra
-     * vez aunque ya la hubieras saltado.
-     */
+    /** User seek (bar, arrows, chapters, system controls); unskips segments at destination. */
     seek = (seconds: number) => {
         this.segments.unskipFrom(seconds);
         this.seekTo(seconds);
     };
 
-    /** Mueve la posición sin tocar los tramos ya descartados. */
+    /** Move position without unskipping already-skipped segments. */
     private seekTo(seconds: number) {
         const v = this.video;
         if (!v || !Number.isFinite(seconds)) return;
         v.currentTime = clamp(seconds, 0, this.duration.value || seconds);
         this.publishTime(v.currentTime);
-        // El salto invalida lo que la pantalla de bloqueo tuviera pintado.
         this.mediaSession.syncPosition({ immediate: true });
     }
 
-    /**
-     * Publica la posición para la View, cuantizada (ver TIME_STEP_SECONDS).
-     * Escribir el signal solo cuando el valor redondeado cambia es lo que
-     * recorta el repintado del OSD de ~4 Hz a 1 Hz.
-     */
+    /** Publish time quantized to TIME_STEP_SECONDS (reduces OSD repaints from 4Hz to 1Hz). */
     private publishTime(seconds: number) {
         const step = Math.floor(seconds / TIME_STEP_SECONDS) * TIME_STEP_SECONDS;
         if (step !== this.currentTime.value) this.currentTime.value = step;
@@ -377,11 +294,9 @@ export class VideoPlayerViewModel {
 
     seekBy = (delta: number) => this.seek((this.video?.currentTime ?? 0) + delta);
 
-    /** Rebobinar y adelantar, con la longitud que el usuario haya elegido. */
     skipBackward = () => this.seekBy(-this.skip.value.back);
     skipForward = () => this.seekBy(this.skip.value.forward);
 
-    /** Relee las preferencias del reproductor tras un cambio en Ajustes. */
     reloadPlaybackPrefs = () => {
         this.skip.value = getSkipLengths();
         this.showRemainingTime.value = getShowRemainingTime();
@@ -424,57 +339,32 @@ export class VideoPlayerViewModel {
         }
     };
 
-    /**
-     * Qué hace el botón de «siguiente» de los mandos del sistema y de la
-     * ventana de picture-in-picture. Lo pone la View: qué viene después
-     * depende de la cola —que es suya— y encadenar significa navegar, que el
-     * VM no hace.
-     *
-     * Con `null` el botón se queda apagado, que es lo correcto cuando no hay
-     * nada detrás: un botón pulsable que no hace nada es peor que uno gris.
-     */
+    /** Set next track handler for system controls and PiP window; null disables button. */
     setNextTrack = (handler: (() => void) | null) => {
         this.mediaSession.setNextTrack(handler);
     };
 
-    /**
-     * Salta el segmento activo: lleva la reproducción a su final. El tramo
-     * queda descartado y no se vuelve a ofrecer.
-     */
+    /** Skip active segment to its end; remains skipped. */
     skipActiveSegment = () => {
         const target = this.segments.skipActive(this.duration.value);
         if (target === null) return;
-        // seekTo y no seek: este salto NO debe rehabilitar el tramo que se
-        // acaba de descartar (el destino cae dentro de él por el recorte).
         this.seekTo(target);
     };
 
-    /**
-     * Para la reproducción local porque se ha delegado en un Chromecast. No
-     * cierra la sesión ni reporta el stop: el receptor sigue el mismo item y
-     * es él quien reporta progreso al servidor a partir de ahora.
-     */
+    /** Pause local playback for Chromecast (receiver reports progress). */
     pauseForCast = () => {
         this.cast.pauseForCast(this.video, () => this.progress.stopProgressTimer());
     };
 
-    /** Abre el selector de receptores del navegador (Cast/AirPlay). */
+    /** Open browser's receiver selector (Cast/AirPlay). */
     promptCast = () => {
         this.cast.prompt(this.video);
     };
 
-    /**
-
-     * Cambia la pista de audio: nuevo PlaybackInfo conservando la posición.
-     * El idioma elegido queda recordado para el título (o para la serie
-     * entera), que es la preferencia de máxima prioridad.
-     */
+    /** Switch audio track (new PlaybackInfo, preserve position); language saved. */
     setAudioTrack = (index: number) => this.audioTracksMgr.setAudioTrack(index);
 
-    /**
-     * Cambia subtítulos. Texto → <track> VTT externo sin recargar. Formatos
-     * de imagen (PGS/VOB) → el servidor los quema en el transcode.
-     */
+    /** Switch subtitle track (text→VTT external, image→server burns in transcode). */
     setSubtitleTrack = (index: number | null) => {
         this.subtitles.setSubtitleTrack(
             index,
@@ -484,10 +374,7 @@ export class VideoPlayerViewModel {
         );
     };
 
-    /**
-     * Refresca las pistas de subtítulos consultando de nuevo al servidor
-     * (útil tras subir o descargar un subtítulo nuevo durante la reproducción).
-     */
+    /** Reload subtitle tracks from server (useful after upload during playback). */
     refreshSubtitleTracks = async (selectNewest = true) => {
         if (!this.engine.itemId || this.closed) return;
         const previousIndexes = new Set(this.subtitleTracks.value.map((s) => s.index));
@@ -507,7 +394,7 @@ export class VideoPlayerViewModel {
         }
     };
 
-    /** Para la reproducción y reporta el stop. Idempotente. */
+    /** Stop playback and report stop to server; idempotent. */
     close() {
         if (this.closed) return;
         this.closed = true;

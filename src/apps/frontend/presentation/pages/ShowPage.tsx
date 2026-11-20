@@ -11,7 +11,7 @@ import { getHeroGenres, getItemGenres } from '../../domain/genres';
 import {
     HeroFrame, HeroGenres, HeroMeta, HeroSynopsis, HeroTitle, type HeroTweaks
 } from '../components/layout/DetailHero';
-import { HeroActionsRow, HeroFloatingPlay, HeroPlayButton } from '../components/layout/HeroActions';
+import { HeroActionsRow, HeroFloatingPlay } from '../components/layout/HeroActions';
 import {
     DetailBody, DetailRow, DetailStatus, DetailTable, DetailTabs,
     GenreLinks, type DetailTab
@@ -22,7 +22,8 @@ import { HorizontalScroller } from '../components/layout/HorizontalScroller';
 import { ShowMetadataRows } from '../components/layout/ShowMetadataRows';
 import { Nav } from '../components/layout/Nav';
 import { MoreButton } from '../components/controls/buttons/MoreButton';
-import { MyListButton } from '../components/controls/buttons/MyListButton';
+import { PlayBtn } from '../components/controls/buttons/PlayBtn';
+import { useTrailerPeek } from '../hooks/useTrailerPeek';
 import { usePlayer } from '../components/player/PlayerProvider';
 import { SeasonCard } from '../components/cards/SeasonCard';
 import { DetailPageShell } from '../components/layout/DetailPageShell';
@@ -98,6 +99,7 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
 
     const {
         r, short, isMobilePortrait, minimal, left, inlineJustify, trailerPeek,
+        trailer, isTrailerActive,
         ctx, blockStyle, frameProps, floatingPlayVisible
     } = useDetailHeroHeader({
         hero,
@@ -128,21 +130,22 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
         scrollHint: globalize.translate('Episodes')
     });
 
+    const { visible: trailerControlsRevealed } = useTrailerPeek(
+        isTrailerActive && !trailer.isPaused,
+        { pointerMovement: true, touchStart: true, keydown: true }
+    );
+    const showFloatingPlay = floatingPlayVisible || (isTrailerActive && !trailerPeek);
+    const showVolumeIcon = isTrailerActive && (trailer.isPaused || trailerControlsRevealed);
+    const showActionRow = !isTrailerActive || (trailerPeek && !floatingPlayVisible);
+
     const playButton = (
-        <HeroPlayButton
+        <PlayBtn
+            size={96}
             onClick={startPlay}
             onHover={() => targetEp?.jfId && prewarm(targetEp.jfId)}
-            complete={complete}
             progress={inProgress ? progress : 0}
-            // Al hover: solo tiempo restante (se expande
-            // horizontalmente). Sin hover: episodio (T1 E01) o
-            // estado (Visto/Reproducir).
-            label={(hover) => (
-                inProgress && hover && remaining ? remaining :
-                    inProgress ? epLabel :
-                        complete ? globalize.translate(hover ? 'WatchAgain' : 'Watched') :
-                            `${globalize.translate('Play')} ${label}`
-            )}
+            watched={complete}
+            hoverText={inProgress && remaining ? remaining : null}
         />
     );
 
@@ -175,11 +178,11 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
                     logo={show.logo}
                     title={show.title}
                     align={left ? 'left' : (inlineJustify === 'center' ? 'center' : 'left')}
-                    logoMaxWidth={trailerPeek ? 'min(56vw, 220px)' : (r.touch ? 'min(78vw, 305px)' : (left ? 280 : 450))}
+                    logoMaxWidth={trailerPeek ? 'min(56vw, 220px)' : (r.touch ? 'min(78vw, 305px)' : (left ? 230 : 380))}
                     // En táctil el tope va en vh: lo que no debe pasar es que
                     // el logo se coma el alto que necesitan el dato y el botón.
                     logoMaxHeight={trailerPeek ? 'min(8vh, 52px)' :
-                        (r.touch ? (short ? 'min(20vh, 58px)' : 'min(14vh, 94px)') : (left ? 100 : 153))}
+                        (r.touch ? (short ? 'min(20vh, 58px)' : 'min(14vh, 94px)') : (left ? 80 : 120))}
                     logoShadow='rgba(0,0,0,0.5)'
                     fontSize={
                         trailerPeek ? 'clamp(20px, 5vw, 30px)' :
@@ -215,37 +218,57 @@ function ShowHero({ show, navigate, hero }: { show: Show; navigate: Navigate; he
                     />
                 )}
 
-                <HeroActionsRow
-                    // Con el tráiler en vertical solo se conserva la píldora de
-                    // reproducir: es la acción útil en ese vistazo y el resto
-                    // volvería a ocupar el fotograma.
-                    myList={trailerPeek ? undefined : <MyListButton itemId={show.id} itemTitle={show.title} size='sm' />}
-                    more={trailerPeek ? undefined : (
-                        <MoreButton
-                            id={show.id} size={18} type='show' itemTitle={show.title}
-                            nextEpisodeId={
-                                show.seasons
-                                    .find((s) => s.n === (show.cont?.seasonN ?? show.defaultSeason))
-                                    ?.episodes.find((e) => e.n === (show.cont?.epN ?? 1))?.jfId
-                            }
-                            onShuffle={handleShuffle}
-                            queueSubtitle={globalize.translate(
-                                'ValueSeasonEpisode',
-                                show.cont?.seasonN ?? show.defaultSeason,
-                                show.cont?.epN ?? 1
-                            )}
-                            queuePoster={show.poster}
-                        />
-                    )}
-                    marginTop={trailerPeek ? 8 : undefined}
-                >
-                    {playButton}
-                </HeroActionsRow>
+                {showActionRow && (
+                    <HeroActionsRow
+                        more={
+                            <MoreButton
+                                id={show.id} size={18} type='show' itemTitle={show.title}
+                                nextEpisodeId={
+                                    show.seasons
+                                        .find((s) => s.n === (show.cont?.seasonN ?? show.defaultSeason))
+                                        ?.episodes.find((e) => e.n === (show.cont?.epN ?? 1))?.jfId
+                                }
+                                onShuffle={handleShuffle}
+                                queueSubtitle={globalize.translate(
+                                    'ValueSeasonEpisode',
+                                    show.cont?.seasonN ?? show.defaultSeason,
+                                    show.cont?.epN ?? 1
+                                )}
+                                queuePoster={show.poster}
+                            />
+                        }
+                        marginTop={trailerPeek ? 8 : undefined}
+                    >
+                        {playButton}
+                    </HeroActionsRow>
+                )}
             </div>
 
-            <HeroFloatingPlay visible={floatingPlayVisible}>
-                {playButton}
-            </HeroFloatingPlay>
+            <HeroFloatingPlay
+                visible={showFloatingPlay}
+                overVideo={floatingPlayVisible}
+                play={playButton}
+                more={
+                    <MoreButton
+                        id={show.id} size={18} type='show' itemTitle={show.title}
+                        nextEpisodeId={
+                            show.seasons
+                                .find((s) => s.n === (show.cont?.seasonN ?? show.defaultSeason))
+                                ?.episodes.find((e) => e.n === (show.cont?.epN ?? 1))?.jfId
+                        }
+                        onShuffle={handleShuffle}
+                        queueSubtitle={globalize.translate(
+                            'ValueSeasonEpisode',
+                            show.cont?.seasonN ?? show.defaultSeason,
+                            show.cont?.epN ?? 1
+                        )}
+                        queuePoster={show.poster}
+                    />
+                }
+                showVolume={showVolumeIcon}
+                muted={trailer.isMuted}
+                onToggleMute={trailer.toggleMute}
+            />
 
             {ctx.menu}
         </HeroFrame>

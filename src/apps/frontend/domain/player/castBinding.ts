@@ -1,5 +1,4 @@
-// Colaborador de VideoPlayerViewModel para la integración con RemotePlayback (Cast / AirPlay).
-// Gestiona el estado de conexión con receptores remotos, la disponibilidad y los prompts.
+// RemotePlayback (Cast / AirPlay): estado de conexión y disponibilidad.
 
 import { signal } from '@preact/signals-core';
 import { logger } from '../../shared/logger';
@@ -9,7 +8,7 @@ export class CastBinding {
     castAvailable = signal(false);
     castState = signal<RemotePlaybackState>('disconnected');
 
-    /** Sigue la disponibilidad de receptores remotos mientras dure el attach. */
+    /** Monitorea disponibilidad de receptores remotos y devuelve cleanup. */
     watch(video: HTMLVideoElement): () => void {
         const remote = video.remote;
         if (!remote || typeof remote.watchAvailability !== 'function') {
@@ -65,9 +64,7 @@ export class CastBinding {
         });
     }
 
-    /**
-     * Pausa la reproducción local porque se ha delegado en un Chromecast.
-     */
+    /** Pausa local al delegar a Chromecast. */
     pauseForCast(video: HTMLVideoElement | null, stopProgressTimer: () => void): void {
         video?.pause();
         stopProgressTimer();

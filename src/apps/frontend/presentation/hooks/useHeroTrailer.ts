@@ -44,8 +44,7 @@ export function useHeroTrailer(target?: HeroTrailerTarget) {
 
     const onError = useCallback(() => heroTrailerVM.onError(), []);
     const togglePause = useCallback(() => heroTrailerVM.togglePause(), []);
-    // Suelta el tráiler y vuelve a la imagen fija, como si no se hubiera
-    // arrancado nunca. Un toque en el hero lo vuelve a poner en marcha.
+    const toggleMute = useCallback(() => heroTrailerVM.toggleMute(), []);
     const dismiss = useCallback(() => heroTrailerVM.reset(), []);
 
     const state = heroTrailerVM.state.value;
@@ -57,6 +56,7 @@ export function useHeroTrailer(target?: HeroTrailerTarget) {
         isPaused: heroTrailerVM.isPaused.value,
         onError,
         togglePause,
+        toggleMute,
         dismiss
     };
 }

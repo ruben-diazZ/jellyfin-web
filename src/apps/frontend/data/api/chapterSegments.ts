@@ -6,7 +6,7 @@
 // (es una transformación pura) y así no arrastra la capa HTTP.
 
 import type { ItemChapter } from './playbackContext';
-import type { MediaSegment, MediaSegmentKind } from './segments';
+import { isValidSegment, type MediaSegment, type MediaSegmentKind } from './segments';
 
 /** Nombres de capítulo que delatan cada tipo de segmento. */
 const CHAPTER_PATTERNS: [MediaSegmentKind, RegExp][] = [
@@ -59,7 +59,7 @@ export function segmentsFromChapters(
             // El capítulo llega hasta el siguiente; el último, hasta el final.
             const end = sorted[i + 1]?.start ?? runtimeSeconds ?? 0;
             const start = chapter.start;
-            if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+            if (!isValidSegment(start, end)) return [];
             if (kind !== 'Outro' && end - start > MAX_SKIPPABLE_SECONDS) return [];
             return [{ kind, start, end }];
         })

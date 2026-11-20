@@ -1,6 +1,4 @@
-// Colaborador de VideoPlayerViewModel para la gestión de subtítulos.
-// Maneja las pistas disponibles, el subtítulo seleccionado, la URL VTT externa,
-// el retraso de carga para evitar saturación de transcode, y el quemado de subtítulos gráficos.
+// Subtítulos: pistas, selección, VTT, offset, quemado en transcode.
 
 import { signal } from '@preact/signals-core';
 import type { MediaStreamInfo } from '../../data/api/playback';
@@ -14,21 +12,14 @@ export class SubtitlesBinding {
     /** URL del VTT activo (solo subtítulos de texto). La View pinta <track>. */
     subtitleUrl = signal<string | null>(null);
 
-    /** Desfase manual de sincronización en segundos (ej. +0.5s o -0.5s). */
+    /** Offset de sincronización en segundos. */
     subtitleOffset = signal<number>(0);
 
-    /**
-     * Subtítulo que el servidor está quemando en el flujo de vídeo (subtítulo
-     * gráfico: PGS, VOBSUB). Si está puesto, cambiar de subtítulo exige
-     * recargar la fuente para pedir otro transcode.
-     */
+    /** Subtítulo quemado en transcode (PGS, VOBSUB): cambio exige reload. */
     burnedSubtitle: number | null = null;
     private pendingSubtitleUrl: string | null = null;
 
-    /**
-     * Retrasa la petición del VTT hasta que el vídeo empiece a reproducir.
-     * Evita que el servidor extraiga todas las pistas a la vez durante el arranque.
-     */
+    /** Retrasa VTT hasta que arranca reproducción (evita saturación). */
     publishSubtitle(url: string | null, hasStarted: boolean): void {
         if (url == null || hasStarted) {
             this.pendingSubtitleUrl = null;
@@ -47,13 +38,13 @@ export class SubtitlesBinding {
         this.subtitleUrl.value = url;
     }
 
-    /** Ajusta el desfase de subtítulos absoluto en segundos (acotado entre -30s y +30s). */
+    /** Fija offset de subtítulos (rango: -30 a +30 segundos). */
     setSubtitleOffset(seconds: number): void {
         const clamped = Math.round(clamp(seconds, -30, 30) * 10) / 10;
         this.subtitleOffset.value = clamped;
     }
 
-    /** Incrementa o decrementa el desfase de subtítulos (ej. ±0.1s). */
+    /** Incrementa/decrementa el offset (ej. ±0.1s). */
     adjustSubtitleOffset(delta: number): void {
         this.setSubtitleOffset(this.subtitleOffset.value + delta);
     }

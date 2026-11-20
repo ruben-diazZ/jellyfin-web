@@ -7,7 +7,9 @@ import { usePlayer } from '../player/PlayerProvider';
 import { Backdrop } from '../layout/Backdrop';
 import { PlayBtn } from '../controls/buttons/PlayBtn';
 import { TextButton } from '../controls/buttons/TextButton';
+import { IconButton } from '../controls/buttons/IconButton';
 import { useItemContextMenu } from '../controls/useItemContextMenu';
+import { MoreButton } from '../controls/buttons/MoreButton';
 import { HeroTrailerVideo } from './HeroTrailerVideo';
 import { HeroGenres } from '../layout/DetailHero';
 import { useHeroBackdrop } from '../../theme/responsive';
@@ -31,7 +33,8 @@ export const HeroSlide = React.memo(function HeroSlideBase({
     trailerState = 'idle',
     isMuted = true,
     isPaused = false,
-    onError
+    onError,
+    onToggleMute
 }: {
     slide: CarouselSlide;
     width: string;
@@ -46,18 +49,20 @@ export const HeroSlide = React.memo(function HeroSlideBase({
     isMuted?: boolean;
     isPaused?: boolean;
     onError?: (err?: unknown) => void;
+    onToggleMute?: () => void;
 }) {
     const isContinue = slide.type === 'continue';
     const isTrailerActive = isActive && trailerState !== 'idle' && !!trailerSource;
     const trailerMode: 'idle' | 'playing' | 'paused' = !isTrailerActive ? 'idle' : isPaused ? 'paused' : 'playing';
-    // En playing el bloque se asoma solo con un gesto del usuario.
+    // En playing: solo el cursor activa el peek minimal (logo + play + mute).
     const { visible: contentRevealed } = useTrailerPeek(trailerMode === 'playing', {
         pointerMovement: true,
         touchStart: true,
         keydown: true
     });
-    // En paused el bloque de la esquina desaparece: el logo va encima del play.
-    const showContent = trailerMode === 'idle' || (trailerMode === 'playing' && contentRevealed);
+    // El bloque completo solo se muestra en idle; durante el tráiler el peek
+    // minimal lo sustituye para no tapar el vídeo.
+    const showContent = trailerMode === 'idle';
     const { prewarm } = usePlayer();
     const showData = PROTO_DATA.shows[slide.id] || PROTO_DATA.movies[slide.id];
     const logo = slide.logo ?? showData?.logo;
@@ -298,30 +303,90 @@ export const HeroSlide = React.memo(function HeroSlideBase({
                     </div>
                 )}
 
-                <div
-                    style={{
-                        marginBottom: isContinue ? 15 : 0,
-                        opacity: trailerMode === 'playing' ? 0.35 : 1,
-                        transition: 'opacity 550ms ease',
-                        willChange: 'opacity'
-                    }}
-                    onMouseEnter={(e) => {
-                        if (trailerMode === 'playing') e.currentTarget.style.opacity = '0.9';
-                    }}
-                    onMouseLeave={(e) => {
-                        if (trailerMode === 'playing') e.currentTarget.style.opacity = '0.35';
-                    }}
-                >
-                    <PlayBtn
-                        size={106}
-                        onClick={onPlay}
-                        onHover={() => {
-                            const prewarmId = slide.jfEpisodeId ?? (slide.kind === 'movie' ? slide.id : undefined);
-                            if (prewarmId) prewarm(prewarmId);
-                        }}
-                        progress={isContinue ? slide.progress : null}
-                        hoverText={isContinue ? formatRemainingCompact(slide.remaining) || null : null}
-                    />
+                {/* Logo minimal de peek — solo en playing, al mover el cursor */}
+                {trailerMode === 'playing' && (
+                    <div style={{
+                        position: 'absolute',
+                        bottom: 'calc(168px + 106px + 20px)',
+                        left: '50%',
+                        transform: `translateX(-50%) translateY(${contentRevealed ? 0 : 10}px)`,
+                        opacity: contentRevealed ? 1 : 0,
+                        pointerEvents: contentRevealed ? 'auto' : 'none',
+                        transition: 'opacity 350ms ease, transform 350ms ease',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center'
+                    }}>
+                        <TextButton onClick={goDetail} label={slide.title}>
+                            {logo ? (
+                                <img
+                                    src={logo} alt={slide.title} decoding='async'
+                                    style={{
+                                        maxWidth: 322, maxHeight: 92,
+                                        width: 'auto', height: 'auto',
+                                        objectFit: 'contain',
+                                        filter: 'drop-shadow(0 4px 30px rgba(0,0,0,0.65))',
+                                        display: 'block'
+                                    }}
+                                />
+                            ) : (
+                                <span style={{
+                                    fontFamily: T.ui, fontSize: 32, fontWeight: 300,
+                                    letterSpacing: -0.5, textShadow: '0 2px 20px rgba(0,0,0,0.6)',
+                                    whiteSpace: 'nowrap'
+                                }}>{slide.title}</span>
+                            )}
+                        </TextButton>
+                    </div>
+                )}
+
+                <div style={{
+                    position: 'relative',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    marginBottom: isContinue ? 15 : 0
+                }}>
+                    <div>
+                        <PlayBtn
+                            size={106}
+                            onClick={onPlay}
+                            onHover={() => {
+                                const prewarmId = slide.jfEpisodeId ?? (slide.kind === 'movie' ? slide.id : undefined);
+                                if (prewarmId) prewarm(prewarmId);
+                            }}
+                            progress={isContinue ? slide.progress : null}
+                            hoverText={isContinue ? formatRemainingCompact(slide.remaining) || null : null}
+                        />
+                    </div>
+                    <div style={{
+                        position: 'absolute',
+                        left: 'calc(50% + 63px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4
+                    }}>
+                        <MoreButton
+                            id={slide.jfEpisodeId ?? slide.id}
+                            size={18}
+                            type={slide.type === 'continue' && slide.jfEpisodeId ? 'episode' :
+                                (slide.kind === 'movie' ? 'movie' : 'show')}
+                            itemTitle={slide.title}
+                            queueSubtitle={isContinue && slide.season != null && slide.episode != null ?
+                                formatEpisodeCode(slide.season, slide.episode) :
+                                String(slide.year)}
+                            queuePoster={slide.poster}
+                        />
+                        <div style={{
+                            opacity: trailerMode === 'paused' || (trailerMode === 'playing' && contentRevealed) ? 1 : 0,
+                            pointerEvents: trailerMode === 'paused' || (trailerMode === 'playing' && contentRevealed) ? 'auto' : 'none',
+                            transition: 'opacity 400ms ease'
+                        }}>
+                            <IconButton
+                                onClick={onToggleMute}
+                                ariaLabel={isMuted ? 'Activar sonido' : 'Silenciar'}
+                                style={{ color: 'rgba(255,255,255,0.78)', padding: 8 }}
+                            >
+                                {isMuted ? <Ic.VolumeOff size={20} /> : <Ic.VolumeUp size={20} />}
+                            </IconButton>
+                        </div>
+                    </div>
                 </div>
             </div>
             {ctx.menu}

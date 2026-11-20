@@ -5,16 +5,10 @@ import { LoadGuard } from '../utils/loadGuard';
 import type { SearchResult } from '../SearchViewModel';
 import { parseQuery } from './SearchQueryParser';
 
-/**
- * A partir de cuántas letras se le pregunta al servidor. Con una sola el
- * ranking no dice nada y la petición se dispararía en cuanto se toca el campo.
- */
+// Minimum query length before server search (avoid noise with single characters).
 const MIN_REMOTE_QUERY = 2;
 
-/**
- * Espera antes de salir a la red. Se teclea letra a letra: sin esto, escribir
- * «expediente» son diez búsquedas y solo importa la última.
- */
+// Debounce before network request (avoid multiple searches while typing one word).
 const REMOTE_DEBOUNCE_MS = 400;
 
 export class RemoteSearchManager {
@@ -28,16 +22,11 @@ export class RemoteSearchManager {
 
     constructor(private api: ApiService) {}
 
-    /**
-     * Programa la búsqueda en el servidor para `text`. No sale a la red hasta
-     * que se deja de teclear, y por debajo del mínimo se limpia lo anterior:
-     * borrar la caja tiene que borrar también lo que trajo el servidor.
-     */
+    // Schedule server search (debounced). Clear results below minimum query length.
     schedule = (text: string) => {
         if (this.timer) clearTimeout(this.timer);
         if (text.length < MIN_REMOTE_QUERY) {
-            // Invalida la petición en vuelo: si no, su respuesta repoblaría
-            // los resultados de una búsqueda que el usuario ya ha borrado.
+            // Invalidate in-flight request: prevent old response from repopulating cleared results.
             this.loads.begin();
             this.timer = null;
             this.searching.value = false;

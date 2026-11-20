@@ -11,10 +11,12 @@ import type { SearchFilterState, SearchSortKey } from './SearchFilterState';
 import type { RemoteSearchManager } from './RemoteSearchManager';
 import type { SearchResult } from '../SearchViewModel'; // Assuming SearchResult stays in SearchViewModel for now, or I can extract it to models
 
+// Locale-aware collation: numeric sorting and accent-insensitive.
 const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 type SortableItem = { year?: number; title?: string; name?: string; runtime?: string | number; imdb?: number };
 
+// Sort by search key (relevance/random handled separately).
 function compareBy(key: SearchSortKey) {
     return (a: SortableItem, b: SortableItem): number => {
         const titleA = a.title || a.name || '';
@@ -24,7 +26,7 @@ function compareBy(key: SearchSortKey) {
             case 'rating': return (b.imdb || 0) - (a.imdb || 0) || COLLATOR.compare(titleA, titleB);
             case 'runtime': return runtimeMinutes(a.runtime) - runtimeMinutes(b.runtime) || COLLATOR.compare(titleA, titleB);
             case 'title': return COLLATOR.compare(titleA, titleB);
-            default: return 0; // relevance or random handled differently
+            default: return 0; // relevance or random handled separately
         }
     };
 }
@@ -43,12 +45,7 @@ type IndexedItem = {
     seriesEpisodeKeys?: string[];
 };
 
-/**
- * Evalúa la coincidencia de una consulta contra un item indexado.
- * Devuelve una puntuación de relevancia (>0 si coincide, 0 si no coincide).
- * Permite buscar indistintamente por título oficial localizado o por título original,
- * tolerando omisión de palabras conectoras (ej: "guerra galaxias" o "star wars").
- */
+// Calculate relevance score (0 if no match). Tolerates missing connectors ("star wars" == "guerra galaxias").
 function calculateMatchScore(entry: IndexedItem, q: string, qWords: string[]): number {
     if (!q) return 1;
 
@@ -106,11 +103,7 @@ type LocalSearchState = {
 export class LocalSearchEngine {
     constructor(private state: LocalSearchState) {}
 
-    /**
-     * Índice pre-calculado del catálogo local.
-     * Solo se recalcula cuando cambian `shows` o `movies`, de modo que teclear
-     * o filtrar por etiquetas no genera ninguna asignación ni recorridos pesados.
-     */
+    // Pre-computed catalog index (recalculated only when shows/movies change, not on each keystroke or tag filter).
     private catalog = computed<IndexedItem[]>(() => {
         const jf = this.state.shows.value.map((s) => ({ ...s, kind: 'show' as const }));
         const jfIds = new Set(jf.map((s) => s.id));
@@ -155,8 +148,7 @@ export class LocalSearchEngine {
     knownCatalogIds = computed<Set<string>>(() => new Set(this.catalog.value.map((i) => i.id)));
 
     results = computed<SearchResult[]>(() => {
-        // Lecturas intencionadas: registran los contadores como dependencias
-        // del computed para re-filtrar cuando cambian favoritos/vistos.
+        // Intentional reads: register version counters as computed dependencies to re-filter on fav/watched changes.
         // eslint-disable-next-line @typescript-eslint/no-unused-expressions
         this.state.favsVersion.value;
         // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -219,8 +211,7 @@ export class LocalSearchEngine {
         }
         const local = localScored.map((l) => l.item);
 
-        // Lo del servidor que no estuviera ya cargado, al final: son los
-        // títulos que la búsqueda local no podía encontrar.
+        // Server results (not already loaded): titles that local search couldn't find.
         const remoteItems = this.state.remoteManager.remote.value;
         if (remoteItems.length === 0) return local;
 

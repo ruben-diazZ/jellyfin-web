@@ -1,7 +1,5 @@
-// ViewModel para la reproducción de trailers automáticos en el Hero de la Home.
-// Gestiona la máquina de estados (idle -> transitioning -> playing), temporizadores,
-// precarga diferida (lazy), visibilidad en pantalla y silenciamiento.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Hero trailer autoplay: state machine (idle → transitioning → playing), lazy loading, visibility, muting.
+// MVVM rule: no React imports.
 
 import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -21,17 +19,12 @@ type SlideTarget = { id: string; hasTrailer?: boolean; localTrailerCount?: numbe
 export class HeroTrailerViewModel {
     readonly state = signal<HeroTrailerState>('idle');
     readonly trailerSource = signal<TrailerSource | null>(null);
-    // Los trailers arrancan silenciados: el navegador bloquea el autoplay con
-    // sonido y, aunque no lo hiciera, no se debe sonar sin que el usuario lo
-    // pida. Solo se desilencia si lo tiene pedido en los ajustes.
-    readonly isMuted = signal<boolean>(true);
+    readonly isMuted = signal<boolean>(true); // Muted by default (browser autoplay policy).
     readonly isPaused = signal<boolean>(false);
     readonly hasTrailer = signal<boolean>(false);
     readonly activeSlideId = signal<string | null>(null);
-    /** Ajuste del usuario: si está apagado no se reproduce ningún tráiler. */
-    readonly autoplayEnabled = signal<boolean>(true);
-    /** Ajuste del usuario: sonido de los tráilers. */
-    readonly trailerAudioEnabled = signal<boolean>(true);
+    readonly autoplayEnabled = signal<boolean>(true); // User setting: enable/disable autoplay.
+    readonly trailerAudioEnabled = signal<boolean>(true); // User setting: trailer audio on/off.
 
     private transitionDurationMs: number;
 
@@ -39,12 +32,10 @@ export class HeroTrailerViewModel {
     private currentResolutionId: string | null = null;
     private currentSlide: SlideTarget | null = null;
 
-    // La pausa tiene dos motivos independientes: el hero fuera de pantalla y el
-    // usuario pulsando el vídeo. Se combinan para no pisarse.
+    // Pause reasons: offscreen OR user action (combined via syncPaused).
     private offscreen = false;
     private userPaused = false;
-    // Pulsó el hero mientras aún se resolvía la fuente: arrancamos al tenerla.
-    private manualStartRequested = false;
+    private manualStartRequested = false; // User clicked during resolution.
 
     private readonly onPrefsChanged = (e: Event) => {
         const detail = (e as CustomEvent<TrailerPrefs>).detail;
@@ -57,9 +48,7 @@ export class HeroTrailerViewModel {
     ) {
         this.transitionDurationMs = options.transitionDurationMs ?? DEFAULT_TRANSITION_DURATION_MS;
 
-        // Sincrónico a propósito: los ajustes se leen de localStorage y el
-        // ViewModel ya nace con ellos. `isMuted` no se toca hasta que hay un
-        // slide, así que un tráiler nunca empieza sonando por sorpresa.
+        // Sync load from localStorage; isMuted stays true until slide change.
         const prefs = getTrailerPrefs();
         this.autoplayEnabled.value = prefs.autoplay;
         this.trailerAudioEnabled.value = prefs.audio;
@@ -69,7 +58,7 @@ export class HeroTrailerViewModel {
         }
     }
 
-    /** Aplica un cambio de ajustes en caliente (sin recargar). */
+    // Apply settings changes without reload.
     private applyPreferences(prefs: TrailerPrefs): void {
         const wasAutoplayEnabled = this.autoplayEnabled.value;
         this.autoplayEnabled.value = prefs.autoplay;
@@ -77,24 +66,18 @@ export class HeroTrailerViewModel {
         this.isMuted.value = !prefs.audio;
 
         if (!prefs.autoplay) {
-            // Apagar el ajuste mientras corre un tráiler debe devolver la
-            // imagen fija ya, no esperar al siguiente slide.
+            // Stop immediately when disabled.
             this.currentResolutionId = null;
             this.reset();
             this.trailerSource.value = null;
             this.hasTrailer.value = false;
         } else if (!wasAutoplayEnabled && this.currentSlide) {
-            // Si se acaba de activar, el slide actual puede no haber programado
-            // nada: se vuelve a arrancar su ciclo desde cero.
+            // Restart current slide when enabling.
             this.onSlideChanged(this.currentSlide);
         }
     }
 
-    /**
-     * Invocado cuando cambia el slide activo en el Hero.
-     * Cancela temporizadores previos, reinicia el estado a 'idle' e inicia
-     * la precarga diferida y el temporizador si el contenido tiene trailer.
-     */
+    // Handle slide change: clear timers and reset state.
     onSlideChanged(slide: SlideTarget | undefined): void {
         this.clearTimers();
         this.state.value = 'idle';
@@ -103,9 +86,7 @@ export class HeroTrailerViewModel {
         this.syncPaused();
         this.currentSlide = slide ?? null;
 
-        // Siempre muteado al arrancar: el navegador bloquea autoplay con sonido
-        // y el usuario no espera ruido al cambiar de slide.
-        this.isMuted.value = true;
+        this.isMuted.value = !this.trailerAudioEnabled.value;
 
         if (!slide?.id) {
             this.activeSlideId.value = null;
@@ -126,7 +107,7 @@ export class HeroTrailerViewModel {
             return;
         }
 
-        // Comprobamos si tiene trailer local declarado o potencial
+        // Check for local or declared trailer.
         const declaredTrailer = slide.hasTrailer
             || (slide.localTrailerCount != null && slide.localTrailerCount > 0);
 
@@ -137,9 +118,7 @@ export class HeroTrailerViewModel {
             return;
         }
 
-        // Precarga lazy: resolvemos la fuente en background para tenerla lista
-        // cuando el usuario pulse. No hay autoplay: el tráiler solo arranca
-        // si el usuario toca el hero.
+        // Lazy load: resolve in background, start only on user tap.
         void this.api.trailers.resolveTrailerSource({
             id: slideId,
             localTrailerCount: slide.localTrailerCount
@@ -149,7 +128,7 @@ export class HeroTrailerViewModel {
             if (source) {
                 this.trailerSource.value = source;
                 this.hasTrailer.value = true;
-                // Si el usuario pulsó mientras se resolvía la fuente, arrancamos ahora.
+                // Start if user tapped while resolving.
                 if (this.manualStartRequested && this.state.value === 'idle') {
                     this.startTransition();
                 }
@@ -179,19 +158,13 @@ export class HeroTrailerViewModel {
         }, this.transitionDurationMs);
     }
 
-    /**
-     * Pausa o reanuda la reproducción según el Hero esté visible en el viewport.
-     * Permite ahorrar CPU y batería cuando el usuario hace scroll hacia la biblioteca.
-     */
+    // Pause when hero leaves viewport (save CPU/battery).
     onHeroOffscreen(isOffscreen: boolean): void {
         this.offscreen = isOffscreen;
         this.syncPaused();
     }
 
-    /**
-     * Pausa o reanuda el trailer a petición del usuario (clic sobre el vídeo).
-     * Con el tráiler ya descartado, un toque lo vuelve a poner en marcha.
-     */
+    // Toggle user pause (or restart from idle).
     togglePause(): void {
         if (!this.autoplayEnabled.value) return;
 
@@ -209,15 +182,12 @@ export class HeroTrailerViewModel {
         this.syncPaused();
     }
 
-    /** La pausa efectiva es la suma de sus dos motivos. */
+    // Effective pause is offscreen OR userPaused.
     private syncPaused(): void {
         this.isPaused.value = this.offscreen || this.userPaused;
     }
 
-    /**
-     * Fallback ante fallo de carga o reproducción de vídeo.
-     * Revierte suavemente al estado estático original.
-     */
+    // Handle load/playback errors; revert to idle.
     onError(err?: unknown): void {
         logger.debug('[HeroTrailerVM] Fallo en reproducción de trailer, revirtiendo a idle:', err);
         this.clearTimers();
@@ -227,27 +197,27 @@ export class HeroTrailerViewModel {
         this.syncPaused();
     }
 
-    /** Alterna el estado de silencio del trailer. */
+    // Toggle mute.
     toggleMute(): void {
         this.isMuted.value = !this.isMuted.value;
     }
 
-    /** Establece explícitamente el estado de silencio. */
+    // Set mute state explicitly.
     setMuted(muted: boolean): void {
         this.isMuted.value = muted;
     }
 
-    /** Guarda el ajuste de reproducción automática. */
+    // Save autoplay setting.
     setAutoplayEnabled(enabled: boolean): void {
         setTrailerPrefs({ autoplay: enabled });
     }
 
-    /** Guarda el ajuste de sonido de los tráilers. */
+    // Save trailer audio setting.
     setTrailerAudioEnabled(enabled: boolean): void {
         setTrailerPrefs({ audio: enabled });
     }
 
-    /** Reinicia inmediatamente el estado a idle. */
+    // Reset to idle immediately.
     reset(): void {
         this.clearTimers();
         this.state.value = 'idle';
@@ -256,7 +226,7 @@ export class HeroTrailerViewModel {
         this.syncPaused();
     }
 
-    /** Cancela temporizadores en vuelo. */
+    // Cancel in-flight timers.
     private clearTimers(): void {
         if (this.transitionTimer) {
             clearTimeout(this.transitionTimer);
@@ -264,7 +234,7 @@ export class HeroTrailerViewModel {
         }
     }
 
-    /** Limpia recursos y suscripciones. */
+    // Clean up resources and listeners.
     dispose(): void {
         this.clearTimers();
         this.currentResolutionId = null;

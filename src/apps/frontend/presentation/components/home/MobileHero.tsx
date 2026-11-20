@@ -27,10 +27,12 @@ import globalize from 'lib/globalize';
 
 import { type CarouselSlide } from '../../../domain/models';
 import { T } from '../../theme/tokens';
+import { Ic } from '../../theme/icons';
 import { useLandscape, useShortViewport, useHeroBackdrop } from '../../theme/responsive';
 import { Backdrop } from '../layout/Backdrop';
 import { TextButton } from '../controls/buttons/TextButton';
 import { MoreButton } from '../controls/buttons/MoreButton';
+import { IconButton } from '../controls/buttons/IconButton';
 import { PlayBtn } from '../controls/buttons/PlayBtn';
 
 import { NAV_BOTTOM_VAR, NAV_LEFT_VAR } from '../nav/navMetrics';
@@ -43,11 +45,6 @@ import { useTrailerPeek } from '../../hooks/useTrailerPeek';
 // Distancia máxima en px para que un toque cuente como tap (no micro-drag).
 const TAP_MAX_DIST = 10;
 const TRAILER_HINT_KEY = 'jfp-trailer-hint-shown';
-// Cuánto aguanta el tráiler pausado antes de volver al estado inicial. Mismo
-// patrón que la ficha de detalle (`useDetailHeroHeader`): la pausa es un
-// respiro, si se alarga la Home vuelve a la carátula en vez de dejar el vídeo
-// esperando indefinidamente.
-const PAUSED_TRAILER_REVERT_MS = 5000;
 
 function renderLogo({
     slide, logoMax, logoMaxWidth, logoScale, easing, landscape, short, tablet, onClick
@@ -130,13 +127,14 @@ type Props = {
     isPaused?: boolean;
     onError?: (err?: unknown) => void;
     onToggleTrailer?: () => void;
+    onToggleMute?: () => void;
 };
 
 export function MobileHero({
     slides, idx, tablet, goSlide, onPlay, navigate,
     contentOpacity, contentTranslateY,
     trailerSource, trailerState = 'idle', isMuted = true, isPaused = false,
-    onError, onToggleTrailer
+    onError, onToggleTrailer, onToggleMute
 }: Props) {
     const slide = slides[Math.min(idx, slides.length - 1)];
     const short = useShortViewport();
@@ -254,6 +252,7 @@ export function MobileHero({
     };
 
     const isContinue = slide.type === 'continue';
+    const playSize = tablet ? 96 : 80;
 
     const image = useBackdrop ? (slide.backdrop || slide.poster) : (slide.poster || slide.backdrop);
 
@@ -273,13 +272,6 @@ export function MobileHero({
         (tablet ? 'min(48vw, 299px)' : 'min(53vw, 218px)');
     const logoScale = mode === 'playing' ? 0.5 : 1;
     const bottomNavPad = landscape ? `var(${NAV_BOTTOM_VAR}, 24px) + ` : '';
-
-    // Metadatos de una línea para el bloque compacto en pausa
-    const pauseMeta = [
-        slide.year || null,
-        slide.officialRating || null,
-        slide.communityRating != null ? `★ ${slide.communityRating.toFixed(1)}` : null
-    ].filter(Boolean).join(' · ');
 
     const easing = 'cubic-bezier(0.25, 1, 0.5, 1)';
     const transition = `opacity 500ms ${easing}, transform 550ms ${easing}`;
@@ -473,7 +465,7 @@ export function MobileHero({
                             transition: `opacity 500ms ${easing}`
                         }}>
                             <PlayBtn
-                                size={tablet ? 96 : 80}
+                                size={playSize}
                                 onClick={onPlay}
                                 progress={isContinue ? slide.progress : null}
                                 label={globalize.translate(isContinue ? 'ContinueWatching' : 'Play')}
@@ -481,7 +473,7 @@ export function MobileHero({
                         </div>
                         <div style={{
                             position: 'absolute',
-                            left: `calc(50% + ${(tablet ? 96 : 80) / 2 + 16}px)`,
+                            left: `calc(50% + ${playSize / 2 + 16}px)`,
                             opacity: mode === 'idle' ? 1 : 0,
                             pointerEvents: mode === 'idle' ? 'auto' : 'none',
                             transition: `opacity 500ms ${easing}`
@@ -491,6 +483,21 @@ export function MobileHero({
                                 queueSubtitle={String(slide.year)}
                                 queuePoster={slide.poster}
                             />
+                        </div>
+                        <div style={{
+                            position: 'absolute',
+                            left: `calc(50% + ${playSize / 2 + 16}px)`,
+                            opacity: mode === 'playing' ? 1 : 0,
+                            pointerEvents: mode === 'playing' ? 'auto' : 'none',
+                            transition: `opacity 500ms ${easing}`
+                        }}>
+                            <IconButton
+                                onClick={onToggleMute}
+                                ariaLabel={isMuted ? 'Activar sonido' : 'Silenciar'}
+                                style={{ color: 'rgba(255,255,255,0.78)', padding: 8 }}
+                            >
+                                {isMuted ? <Ic.VolumeOff size={20} /> : <Ic.VolumeUp size={20} />}
+                            </IconButton>
                         </div>
                     </div>
                 )}
@@ -516,13 +523,37 @@ export function MobileHero({
                             onClick: goDetail
                         })}
 
-                        {/* Play centrado al 100% */}
-                        <PlayBtn
-                            size={tablet ? 96 : 80}
-                            onClick={onPlay}
-                            progress={isContinue ? slide.progress : null}
-                            label={globalize.translate(isContinue ? 'ContinueWatching' : 'Play')}
-                        />
+                        {/* Play + sonido. La fila ocupa todo el ancho y centra
+                            el play en el eje del logo; el sonido cuelga a su
+                            derecha, fuera del flujo. Si compartiera la fila,
+                            su ancho (icono + gap) empujaría el play a la
+                            izquierda y dejaría de caer bajo el logo. */}
+                        <div style={{
+                            position: 'relative',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '100%'
+                        }}>
+                            <PlayBtn
+                                size={playSize}
+                                onClick={onPlay}
+                                progress={isContinue ? slide.progress : null}
+                                label={globalize.translate(isContinue ? 'ContinueWatching' : 'Play')}
+                            />
+                            <div style={{
+                                position: 'absolute',
+                                left: `calc(50% + ${playSize / 2 + 16}px)`
+                            }}>
+                                <IconButton
+                                    onClick={onToggleMute}
+                                    ariaLabel={isMuted ? 'Activar sonido' : 'Silenciar'}
+                                    style={{ color: 'rgba(255,255,255,0.78)', padding: 8 }}
+                                >
+                                    {isMuted ? <Ic.VolumeOff size={20} /> : <Ic.VolumeUp size={20} />}
+                                </IconButton>
+                            </div>
+                        </div>
                     </div>
                 )}
 

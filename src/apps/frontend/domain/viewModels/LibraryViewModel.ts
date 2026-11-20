@@ -1,6 +1,5 @@
-// ViewModel del listado de biblioteca (series o películas).
-// Con sesión Jellyfin ambas vienen del server; sin sesión, del catálogo proto.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Lists shows/movies from Jellyfin or prototype catalog depending on session state.
+// MVVM: This class does not import React or presentation layer modules.
 
 import { computed, signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -16,18 +15,16 @@ import { runtimeMinutes } from './utils/runtime';
 type LibraryKind = 'series' | 'movies';
 export type { SortKey };
 
-/** Lo que hace falta de un item para ordenarlo; lo cumplen Show y Movie. */
+// Properties required for sorting items (available on both Show and Movie).
 type Sortable = Pick<Show | Movie, 'id' | 'title' | 'year' | 'rating' | 'runtime'>;
 
-// `numeric` para que «Temporada 2» vaya antes que «Temporada 10», y
-// `sensitivity: 'base'` para que los acentos no manden a «Ángel» al final.
+// Locale-aware collation: numeric sorting ("Season 2" before "Season 10") and accent-insensitive.
 const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 function compareBy(key: SortKey, seed: number) {
     return (a: Sortable, b: Sortable): number => {
         switch (key) {
-            // Lo más nuevo y lo mejor valorado primero: en esos dos criterios
-            // lo que se busca es la cabeza de la lista, no la cola.
+            // Newest and highest-rated first (descending for these criteria).
             case 'year': return (b.year || 0) - (a.year || 0) || COLLATOR.compare(a.title, b.title);
             case 'rating':
                 return (b.rating?.imdb || 0) - (a.rating?.imdb || 0)
@@ -42,34 +39,32 @@ function compareBy(key: SortKey, seed: number) {
 
 export class LibraryViewModel extends CatalogViewModel {
     kind = signal<LibraryKind>('series');
-    /** Criterio de orden, recordado entre visitas. */
+    // Sort key persisted across visits.
     sortKey = signal<SortKey>(DEFAULT_SORT);
 
-    // Cambia al volver a elegir «aleatorio»: es la forma de pedir otra baraja.
+    // Incremented when random sort is selected again to request a new shuffle.
     private randomSeed = signal(0);
 
-    // Sin `loadsOnMount`: con los listados cacheados, volver a una biblioteca
-    // ya visitada resuelve en el mismo tick y el spinner sería un parpadeo.
+    // No loadsOnMount: cached lists resolve in same tick, avoiding spinner flicker.
     constructor(private api: ApiService) {
         super();
-        // El servidor ya manda por SortName; el resto de criterios se aplican
-        // aquí sobre la lista que ya está en memoria.
+        // Server sorts by SortName; other criteria applied in-memory here.
         this.sortKey.value = LIBRARY_SORT.load();
         registerTagSource(() => [...this.shows.peek(), ...this.movies.peek()]);
     }
 
-    /** Series ya ordenadas según `sortKey`. Es lo que pinta la vista. */
+    // Shows sorted by current sort key.
     sortedShows = computed<Show[]>(() =>
         [...this.shows.value].sort(compareBy(this.sortKey.value, this.randomSeed.value))
     );
 
-    /** Películas ya ordenadas según `sortKey`. */
+    // Movies sorted by current sort key.
     sortedMovies = computed<Movie[]>(() =>
         [...this.movies.value].sort(compareBy(this.sortKey.value, this.randomSeed.value))
     );
 
     setSort = (key: SortKey) => {
-        // Volver a pulsar «aleatorio» rebaraja en vez de no hacer nada.
+        // Re-selecting random re-shuffles instead of no-op.
         if (key === 'random') this.randomSeed.value++;
         else if (key === this.sortKey.peek()) return;
         this.sortKey.value = key;
@@ -93,11 +88,7 @@ export class LibraryViewModel extends CatalogViewModel {
                 return;
             }
 
-            // El esqueleto solo si no hay nada que enseñar. Con los listados
-            // cacheados, volver a una biblioteca ya visitada resuelve en el
-            // mismo tick: pintar el esqueleto sería un parpadeo de un frame, y
-            // en la recarga por mutación sería tirar la rejilla para volver a
-            // pintarla igual.
+            // Show skeleton only if no cached data exists (avoid one-frame flicker and re-render on mutation).
             this.loading.value = !this.hasDataFor(kind);
             if (kind === 'movies') {
                 const movies = await this.api.catalog.getMovies();
@@ -111,16 +102,10 @@ export class LibraryViewModel extends CatalogViewModel {
         });
     }
 
-    // Cualquier mutación de item recarga la biblioteca activa: no sabemos si
-    // el item afectado está en la lista visible, y una lista de N pósters es
-    // barata frente a la fricción de recargar la página a mano.
-    //
-    // Con debounce porque una acción del usuario emite muchas mutaciones
-    // seguidas (ver MUTATION_DEBOUNCE_MS): la biblioteca entera se recarga una
-    // vez por lote, no una vez por episodio.
+    // Any item mutation reloads the active library. Debounced: a single user action emits many mutations
+    // in sequence; reload once per batch, not per episode.
     private ensureSubscribed = mutationOnLoad(() => {
-        // Solo refetcheamos si la lista ya se pintó (no en montaje inicial
-        // sin datos, para no forzar cargas concurrentes).
+        // Only refetch if list is already rendered (avoid concurrent loads on initial mount).
         const hasData = this.shows.value.length > 0 || this.movies.value.length > 0;
         if (!hasData) return;
         void this.load(this.kind.value);

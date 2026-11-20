@@ -1,6 +1,5 @@
-// ViewModel de la Home: carrusel del hero + filas curadas (continuar viendo,
-// añadidos recientemente, colecciones y más vistos).
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Home: hero carousel + curated rows (resume, recent, collections, most played).
+// MVVM rule: no React imports.
 
 import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -9,9 +8,7 @@ import { mutationOnLoad } from './utils/mutationSubscription';
 import { LoadGuard } from './utils/loadGuard';
 import { ticksFromProgress } from '../player/format';
 
-/** Formatea temporada y episodio con la convención 'T{season} E{episode}' (ej. 'T1 E05').
- *  Duplicado local de presentation/utils/format.ts porque domain no puede
- *  importar de presentation (regla MVVM). */
+// Format episode as 'T{season} E{episode}' (e.g., 'T1 E05').
 function formatEpisodeCode(season: number | string, episode: number | string): string {
     return `T${season} E${String(episode).padStart(2, '0')}`;
 }
@@ -35,21 +32,18 @@ export class HomeViewModel {
 
     private rawRecentlyAdded: CatalogItem[] = [];
     private loads = new LoadGuard();
+    // "Ready" = at least one load resolved (distinguishes initial state from empty result).
 
     constructor(private api: ApiService) {}
 
     async load() {
         this.subscribeToMutations();
         const isLatest = this.loads.begin();
-        // Los esqueletos solo la primera vez. Con los listados cacheados una
-        // vuelta a la Home resuelve en el mismo tick, y en la recarga por
-        // mutación tirar el hero y las filas para volver a pintar lo mismo se
-        // ve como un parpadeo.
+        // Show skeletons only on first load; cached data resolves in same tick.
         this.heroLoading.value = !this.heroReady.peek();
         this.rowsLoading.value = !this.rowsReady.peek();
 
-        // Hero y filas en paralelo con estados independientes: el hero es
-        // opcional (si falla, la Home sigue mostrando las filas).
+        // Hero and rows in parallel with independent states; hero optional.
         void this.api.catalog.getHomeCarousel()
             .then((slides) => {
                 if (!isLatest()) return;
@@ -70,11 +64,7 @@ export class HomeViewModel {
         await this.loadRows(isLatest);
     }
 
-    /**
-     * Carga las cuatro fuentes curadas en paralelo. Cada fuente tiene un
-     * fallback independiente a lista vacía para que el fallo de una (p.ej. sin
-     * permisos o sin historial de reproducción) no bloquee las demás.
-     */
+    // Load all rows in parallel; each has independent empty fallback.
     async loadRows(isLatest = this.loads.begin()) {
         try {
             const [continueWatching, recentlyAdded, collections, mostPlayed] = await Promise.all([
@@ -97,10 +87,7 @@ export class HomeViewModel {
         }
     }
 
-    /**
-     * Resuelve los datos de reproducción de un slide (para reproducir directamente
-     * tanto películas como el episodio que toque en series, sean novedad o continuar viendo).
-     */
+    // Resolve playable item from slide (movie or episode).
     async getPlayable(slide: CarouselSlide): Promise<{
         itemId: string;
         title: string;
@@ -114,7 +101,7 @@ export class HomeViewModel {
             };
         }
 
-        // Serie con episodio ya resuelto (ej. continuar viendo):
+        // Show with resolved episode (e.g., resume).
         if (slide.jfEpisodeId) {
             const title = slide.season != null && slide.episode != null ?
                 `${slide.title} · ${formatEpisodeCode(slide.season, slide.episode)} — ${slide.episodeTitle}` :
@@ -126,7 +113,7 @@ export class HomeViewModel {
             };
         }
 
-        // Serie sin episodio resuelto todavía (ej. novedad en el hero):
+        // Show without resolved episode (e.g., new in hero); fetch it.
         try {
             const show = await this.api.catalog.getShow(slide.id);
             const cont = show.cont;
@@ -161,10 +148,7 @@ export class HomeViewModel {
         return null;
     }
 
-    /**
-     * Exclusión mutua: omite de «Novedades» cualquier título presente en el
-     * Hero o en «Seguir viendo» para que cada título exista en un solo lugar.
-     */
+    // Exclude titles from "Recent" if already in Hero or "Resume".
     private applyExclusions() {
         const heroIds = new Set(this.slides.value.map((s) => s.id));
         const cwIds = new Set(this.continueWatching.value.map((s) => s.id));

@@ -1,6 +1,5 @@
-// Colaborador de VideoPlayerViewModel para la gestión del temporizador de apagado (Sleep Timer).
-// Permite pausar la reproducción al terminar el episodio o tras un tiempo establecido (15, 30, 45, 60 min).
-// Regla MVVM: sin dependencias de React ni de presentation/.
+// Sleep Timer: pausa al terminar episodio o tras N minutos.
+// MVVM: sin deps de React ni presentation/.
 
 import { signal } from '@preact/signals-core';
 
@@ -47,10 +46,7 @@ export class SleepTimerTracker {
         }, 1000);
     }
 
-    /**
-     * Llamado cuando un episodio finaliza.
-     * @returns true si el modo era 'episode' y debe detener el auto-avance.
-     */
+    /** Pausa si está en modo 'episode'. Devuelve true si actuó. */
     handleEpisodeEnd(): boolean {
         if (this.mode.value === 'episode') {
             this.setMode('off');
@@ -67,6 +63,7 @@ export class SleepTimerTracker {
         }
     }
 
+    /** Reinicia al abrir un item. */
     reset(): void {
         this.clearTimer();
         this.mode.value = 'off';

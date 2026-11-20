@@ -123,8 +123,8 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
     }, [slides, navigate, play]);
 
     const onTrailerError = useCallback(() => heroTrailerVM.onError(), []);
-    // Clic sobre el trailer: pausa y reanuda.
     const onToggleTrailer = useCallback(() => heroTrailerVM.togglePause(), []);
+    const onToggleMute = useCallback(() => heroTrailerVM.toggleMute(), []);
 
     // Mientras carga el carrusel real, reservamos el alto del hero para que la
     // biblioteca no "salte" cuando lleguen los slides.
@@ -185,6 +185,7 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
                         isPaused={heroTrailerVM.isPaused.value}
                         onError={onTrailerError}
                         onToggleTrailer={onToggleTrailer}
+                        onToggleMute={onToggleMute}
                     />
                 </div>
                 <div style={{ height: touchHeroHeight, transition: heroHeightTransition, pointerEvents: 'none' }} />
@@ -220,6 +221,7 @@ export function HomePage({ navigate }: { navigate: Navigate }) {
                 isPaused={heroTrailerVM.isPaused.value}
                 onError={onTrailerError}
                 onToggleTrailer={onToggleTrailer}
+                onToggleMute={onToggleMute}
             />
             {/* Espaciador en el flujo del documento para reservar el espacio del Hero dejando asomar la primera fila */}
             <div style={SPACER_100VH_STYLE} />

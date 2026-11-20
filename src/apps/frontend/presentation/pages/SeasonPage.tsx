@@ -49,8 +49,8 @@ export function SeasonPage({ showId, seasonN, navigate }: PageProps) {
 }
 
 function SeasonHero({ show, season, navigate }: { show: Show; season: Season; navigate: Navigate }) {
-    const nextEp = season.episodes.find((e) => e.watched < 1) || season.episodes[0];
-    const inProgress = nextEp && nextEp.watched > 0 && nextEp.watched < 1;
+    const nextEp = season.episodes.find((e) => e.watched < 1) ?? season.episodes[0];
+    const inProgress = nextEp !== undefined && nextEp.watched > 0 && nextEp.watched < 1;
     const {
         r, short, ctx, frameProps
     } = useDetailHeroHeader({
@@ -157,7 +157,7 @@ function SeasonHero({ show, season, navigate }: { show: Show; season: Season; na
                         size={playSize}
                         onClick={startPlay}
                         onHover={() => nextEp?.jfId && prewarm(nextEp.jfId)}
-                        progress={inProgress ? nextEp.watched : null}
+                        progress={inProgress ? (nextEp?.watched ?? 0) : null}
                         watched={season.watched >= season.total && season.total > 0}
                     />
                     {/* Opciones de la temporada (entre ellas editar su
@@ -195,7 +195,7 @@ function SeasonHero({ show, season, navigate }: { show: Show; season: Season; na
                     textAlign: 'center'
                 }}>
                     {inProgress ?
-                        globalize.translate('ResumeEpisode', nextEp.n, nextEp.title) :
+                        globalize.translate('ResumeEpisode', nextEp?.n, nextEp?.title) :
                         season.watched >= season.total ?
                             globalize.translate('RewatchFromBeginning') :
                             globalize.translate('ContinueWithEpisode', nextEp?.n, nextEp?.title)}

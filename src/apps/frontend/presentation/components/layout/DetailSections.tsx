@@ -16,7 +16,8 @@ import { useScrollY } from '../../../domain/bridge/useScrollY';
 import type { Navigate } from '../../../app/router';
 import { cleanGenres } from '../../../domain/genres';
 import {
-    DETAIL_HERO_BLOCK_EVENT, DETAIL_SHEET_ATTR, DETAIL_SHEET_BODY_ATTR, HERO_SPACER_ATTR,
+    DETAIL_HERO_BLOCK_EVENT, DETAIL_HERO_BLOCK_VAR, DETAIL_SHEET_ATTR, DETAIL_SHEET_BODY_ATTR,
+    DETAIL_SHEET_GAP, DETAIL_TOP_MARGIN, HERO_SPACER_ATTR,
     detailSheetFitMaxHeight, detailSheetRest, detailSheetTop
 } from './detailSheet';
 
@@ -95,6 +96,8 @@ export function DetailBody({ children }: { children: ReactNode }) {
     const sheetRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const trackRef = useRef<HTMLDivElement>(null);
+    const isTouchRef = useRef(r.touch);
+    isTouchRef.current = r.touch;
     // Alto de la hoja, que es también su recorrido. `null` hasta medir: sin
     // ese dato no se sabe cuánto bajarla y se colocaría a media pantalla.
     const [travel, setTravel] = useState<number | null>(null);
@@ -211,7 +214,21 @@ export function DetailBody({ children }: { children: ReactNode }) {
         // Solo hace falta scroll para la parte que no asoma ya: con el hero en
         // vertical, la hoja entra en pantalla desde el principio.
         const peek = Math.min(restRef.current, height);
-        const needed = Math.max(0, height - peek + viewport - trackTop - navGap);
+        // En touch: ampliar el track para que el scroll de ventana cubra también
+        // el contenido que no cabe en la hoja visible, evitando un segundo scroll
+        // interno. Se calcula igual que detailSheetFitMaxHeight pero en números.
+        let contentOverflow = 0;
+        if (isTouchRef.current) {
+            const heroBlockH = Number.parseFloat(
+                getComputedStyle(document.documentElement).getPropertyValue(DETAIL_HERO_BLOCK_VAR)
+            ) || 0;
+            const visibleH = Math.max(
+                restRef.current,
+                viewport - heroBlockH - DETAIL_TOP_MARGIN - DETAIL_SHEET_GAP
+            );
+            contentOverflow = Math.max(0, height - visibleH);
+        }
+        const needed = Math.max(0, height - peek + viewport - trackTop - navGap) + contentOverflow;
         const animating = moveTravel(height);
         // Mientras dura el cambio el track solo crece: encogerlo de golpe
         // recortaría el scroll a mitad del recorrido y la hoja se despegaría.
@@ -312,13 +329,19 @@ export function DetailBody({ children }: { children: ReactNode }) {
     // un paso de la animación y no debe sacar la hoja de "apoyada", o su
     // scroll interno se reiniciaría en cada fotograma.
     const expanded = travel !== null && travel > 0 && (offset < 0.5 || frame.current !== null);
+    // En touch: el scroll de ventana continúa desplazando el contenido por dentro
+    // de la hoja (vía transform) en vez de habilitar un segundo scroll interno.
+    const expandedAt = travel !== null ? Math.max(0, travel - rest) : 0;
+    const contentScroll = r.touch ? Math.max(0, y - expandedAt) : 0;
 
     // Al volver a bajar la hoja, su scroll interno se queda donde estaba y el
     // contenido aparecería a mitad. Se devuelve arriba con la hoja.
+    // En touch no hay scroll interno (el contenido se mueve con transform), solo aplica en desktop.
     useLayoutEffect(() => {
+        if (r.touch) return;
         const sheet = sheetRef.current;
         if (!expanded && sheet && sheet.scrollTop !== 0) sheet.scrollTop = 0;
-    }, [expanded]);
+    }, [expanded, r.touch]);
 
     return (
         <>
@@ -371,17 +394,21 @@ export function DetailBody({ children }: { children: ReactNode }) {
                             `24px ${r.pagePad}px calc(var(--jfp-nav-bottom, 0px) + 24px)` :
                             '32px 56px 28px',
                         fontFamily: T.ui,
-                        // Fuera de su tope, la hoja no captura el scroll: el
-                        // gesto sigue subiéndola. Ya apoyada, el contenido
-                        // scrollea dentro y el sobrante nunca se pierde.
-                        overflowY: expanded ? 'auto' : 'hidden',
+                        // Desktop: scroll interno cuando la hoja está expandida.
+                        // Touch: siempre oculto; el contenido se desplaza via
+                        // transform con el scroll de ventana (un único scroll).
+                        overflowY: (!r.touch && expanded) ? 'auto' : 'hidden',
                         overflowX: 'hidden',
                         pointerEvents: 'auto'
                     }}
                 >
                     {/* Caja del contenido: es lo que se observa para saber
-                        cuándo cambia de alto (ver el `ResizeObserver`). */}
-                    <div ref={contentRef}>{children}</div>
+                        cuándo cambia de alto (ver el `ResizeObserver`). En touch,
+                        el transform desplaza el contenido sin scroll interno. */}
+                    <div
+                        ref={contentRef}
+                        style={contentScroll > 0 ? { transform: `translateY(${-contentScroll}px)` } : undefined}
+                    >{children}</div>
                 </div>
             </section>
             <div

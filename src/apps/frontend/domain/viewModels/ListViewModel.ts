@@ -1,10 +1,5 @@
-// ViewModel del contenido de una lista (de reproducción o colección).
-//
-// La lista se pide como la pide cualquier otra pantalla: señales para lo que
-// pinta la View y `guarded` para que una petición vieja no pise a la nueva al
-// cambiar de lista. Antes esto vivía en `ListPage` con `useState` y promesas
-// locales, rompiendo el patrón del resto de Views.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Content of a playlist or collection with guarded loading to prevent race conditions.
+// MVVM: This class does not import React or presentation layer modules.
 
 import { signal } from '@preact/signals-core';
 import {
@@ -20,11 +15,9 @@ import { LoadableViewModel } from './LoadableViewModel';
 export type ListAncestor = { id: string; name: string };
 
 export class ListViewModel extends LoadableViewModel {
-    /**
-     * Títulos de la lista ya plegados para pintar, o `null` mientras no hay
-     * respuesta. `null` distingue «cargando» de «lista vacía».
-     */
+    // List items (null while loading; distinguishes from empty list).
     items = signal<PlaylistItem[] | null>(null);
+    // Collection breadcrumb ancestors (empty for playlists).
     ancestors = signal<ListAncestor[]>([]);
 
     async load(kind: ListKind, listId: string): Promise<void> {
@@ -35,8 +28,7 @@ export class ListViewModel extends LoadableViewModel {
         await this.guarded(async (isLatest) => {
             this.loading.value = true;
             const fetchItems = kind === 'playlist' ? getPlaylistItems : getCollectionItems;
-            // Los ancestros solo existen en colecciones; para una lista de
-            // reproducción la respuesta es la misma lista vacía de arriba.
+            // Ancestors only exist for collections; playlists resolve empty.
             const [all, ancestors] = await Promise.all([
                 fetchItems(listId),
                 kind === 'collection' ? getCollectionAncestors(listId) : Promise.resolve([])

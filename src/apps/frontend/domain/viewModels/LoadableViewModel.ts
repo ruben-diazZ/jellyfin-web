@@ -1,6 +1,5 @@
-// Clase base para ViewModels con estado de carga, control de errores y LoadGuard.
-// Unifica el patrón repetido entre CatalogViewModel y DetailViewModel.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Base class for loadable ViewModels with loading state, error handling, and race-condition guards.
+// MVVM: This class does not import React or presentation layer modules.
 
 import { type Signal } from '@preact/signals-core';
 import { guardedLoad, type GuardedBody, type GuardedOnError } from './utils/guardedLoad';

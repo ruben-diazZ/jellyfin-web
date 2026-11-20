@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { extractTrickplay, getTrickplayThumbnail, type TrickplayData } from '../playbackContext';
+import { extractTrickplay, getTrickplayThumbnail, type TrickplayData } from '../trickplay';
 
 describe('Trickplay Helpers', () => {
     const trickplay: TrickplayData = {

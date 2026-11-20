@@ -1,12 +1,5 @@
-// Punto único de acceso al Model para los ViewModels. Cada ViewModel recibe
-// un ApiService por constructor, lo que permite:
-//   - testearlos con mocks: `new HomeViewModel(mockApiService)`
-//   - cambiar la implementación sin tocar ningún ViewModel
-//   - un solo import desde data/ en la capa domain
-//
-// Los grupos (session, catalog, playback…) son objetos de funciones ya
-// existentes en data/, no clases: la agrupación da estructura y tipado sin
-// duplicar lógica.
+// Punto único de acceso al Model: inyección por constructor en ViewModels.
+// Grupos = objetos de funciones data/ (no clases), agrupa por dominio sin duplicar.
 
 import {
     loadSession,
@@ -64,7 +57,8 @@ import {
     getDeviceId,
     getMaxStreamingBitrate
 } from './playback';
-import { getNextEpisode, getPlaybackContext, getTrickplayThumbnail } from './playbackContext';
+import { getNextEpisode, getPlaybackContext } from './playbackContext';
+import { getTrickplayThumbnail } from './trickplay';
 import { prewarmPlayback } from './playbackPrewarm';
 import {
     getLocalTrailers,
@@ -239,6 +233,7 @@ const personService = {
     getPersonMetadata
 };
 
+// Tipos extraídos de los servicios para DI.
 type SessionService = typeof sessionService;
 type AuthService = typeof authService;
 type CatalogService = typeof catalogService;
@@ -257,7 +252,7 @@ type UserService = typeof userService;
 type PersonService = typeof personService;
 
 export class ApiService {
-    // eslint-disable-next-line max-params -- DI por constructor con defaults
+    // DI con defaults: cada grupo es inyectable para testing.
     constructor(
         readonly session: SessionService = sessionService,
         readonly auth: AuthService = authService,
@@ -278,6 +273,5 @@ export class ApiService {
     ) {}
 }
 
-// Instancia por defecto que usa la app real. Los tests construyen la suya
-// con los grupos que necesiten mockeados.
+// Instancia por defecto; tests construyen la suya con mocks.
 export const apiService = new ApiService();

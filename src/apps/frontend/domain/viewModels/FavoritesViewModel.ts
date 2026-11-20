@@ -1,8 +1,5 @@
-// ViewModel de la pantalla de Favoritos. El store local (FAVS) guarda claves
-// compuestas (ver itemKeys) que son un espejo de lo marcado en el servidor;
-// aquí se refresca ese espejo, se desambiguan las claves y se hidratan contra
-// el catálogo real.
-// Regla MVVM: esta clase no importa React ni nada de presentation/.
+// Favorites view: sync local store with server and hydrate against catalog.
+// MVVM rule: no React imports.
 
 import { signal } from '@preact/signals-core';
 import { apiService, type ApiService } from '../../data/api/ApiService';
@@ -32,10 +29,7 @@ export class FavoritesViewModel extends CatalogViewModel {
         this.loading.value = true;
         this.error.value = null;
 
-        // Esta pantalla es la que más se nota si el espejo local va desfasado:
-        // se abre justamente para ver «todo lo que he marcado». Si el servidor
-        // no contesta seguimos con lo que hubiera en local en vez de no
-        // enseñar nada.
+        // Hydrate local store with server; keep local data on error.
         await this.api.items.hydrateFavorites().catch((e) => {
             logger.debug('Failed to hydrate favorites', e);
         });
@@ -82,8 +76,7 @@ export class FavoritesViewModel extends CatalogViewModel {
                 .filter((r): r is PromiseFulfilledResult<Movie> => r.status === 'fulfilled')
                 .map((r) => r.value);
 
-            // Solo shows favoriteados directamente, no los que solo aparecen
-            // como padres de una temporada/episodio favorito.
+            // Only directly favorited shows, not parent shows of episodes/seasons.
             this.shows.value = okShows.filter((s) => ids.includes(s.id));
 
             const seasons: FavSeason[] = [];
@@ -105,7 +98,7 @@ export class FavoritesViewModel extends CatalogViewModel {
         }
     }
 
-    /** Quita en caliente lo que se haya desfavoriteado sin recargar del server. */
+    // Remove unfavorited items without server reload.
     syncWithStore() {
         this.movies.value = this.movies.value.filter((m) => FAVS.has(movieKey(m.id)));
         this.shows.value = this.shows.value.filter((s) => FAVS.has(s.id));

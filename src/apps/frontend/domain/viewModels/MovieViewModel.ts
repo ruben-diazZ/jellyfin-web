@@ -5,6 +5,7 @@ import { DetailViewModel } from './DetailViewModel';
 
 export class MovieViewModel extends DetailViewModel<Movie> {
     movie = this.item;
+    // Related movies in saga, if available.
     saga = signal<MovieSaga | null>(null);
 
     movieFor(id: string): Movie | null {

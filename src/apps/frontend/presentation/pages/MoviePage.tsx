@@ -6,7 +6,7 @@ import type { Movie } from '../../domain/models';
 import {
     HeroFrame, HeroGenres, HeroMeta, HeroSynopsis, HeroTitle, type HeroTweaks
 } from '../components/layout/DetailHero';
-import { HeroActionsRow, HeroFloatingPlay, HeroPlayButton } from '../components/layout/HeroActions';
+import { HeroActionsRow, HeroFloatingPlay } from '../components/layout/HeroActions';
 import {
     DetailBody, DetailRow, DetailStatus, DetailTable, DetailTabs, GenreLinks,
     type DetailTab
@@ -14,7 +14,8 @@ import {
 import { CastList } from '../components/cast/CastList';
 import { Nav } from '../components/layout/Nav';
 import { MoreButton } from '../components/controls/buttons/MoreButton';
-import { MyListButton } from '../components/controls/buttons/MyListButton';
+import { PlayBtn } from '../components/controls/buttons/PlayBtn';
+import { useTrailerPeek } from '../hooks/useTrailerPeek';
 import { usePlayer } from '../components/player/PlayerProvider';
 import { DetailPageShell } from '../components/layout/DetailPageShell';
 import { Similar } from '../components/similar/Similar';
@@ -60,6 +61,7 @@ function MovieHero({
     const { play, prewarm } = usePlayer();
     const {
         r, short, isMobilePortrait, minimal, left, trailerPeek,
+        trailer, isTrailerActive,
         ctx, blockStyle, frameProps, floatingPlayVisible
     } = useDetailHeroHeader({
         hero,
@@ -89,17 +91,23 @@ function MovieHero({
             startTicks: inProgress ? ticksFromProgress(runtimeMin, progress) : undefined
         });
     };
+
+    const { visible: trailerControlsRevealed } = useTrailerPeek(
+        isTrailerActive && !trailer.isPaused,
+        { pointerMovement: true, touchStart: true, keydown: true }
+    );
+    const showFloatingPlay = floatingPlayVisible || (isTrailerActive && !trailerPeek);
+    const showVolumeIcon = isTrailerActive && (trailer.isPaused || trailerControlsRevealed);
+    const showActionRow = !isTrailerActive || (trailerPeek && !floatingPlayVisible);
+
     const playButton = (
-        <HeroPlayButton
+        <PlayBtn
+            size={96}
             onClick={startPlay}
             onHover={() => prewarm(movie.id)}
-            complete={watched}
             progress={inProgress ? progress : 0}
-            label={(hover) => (
-                inProgress ? (hover ? remaining : globalize.translate('ContinueWatching')) :
-                    watched ? globalize.translate(hover ? 'WatchAgain' : 'Watched') :
-                        globalize.translate('Play')
-            )}
+            watched={watched}
+            hoverText={inProgress ? remaining : null}
         />
     );
 
@@ -141,10 +149,10 @@ function MovieHero({
                     logo={movie.logo}
                     title={movie.title}
                     align={left ? 'left' : 'center'}
-                    logoMaxWidth={trailerPeek ? 'min(56vw, 220px)' : (isMobilePortrait ? 'min(78vw, 305px)' : (r.touch ? 'min(78vw, 325px)' : (left ? 320 : 520)))}
+                    logoMaxWidth={trailerPeek ? 'min(56vw, 220px)' : (isMobilePortrait ? 'min(78vw, 305px)' : (r.touch ? 'min(78vw, 325px)' : (left ? 256 : 420)))}
                     logoMaxHeight={trailerPeek ? 'min(8vh, 52px)' :
                         (isMobilePortrait ? (short ? 'min(20vh, 58px)' : 'min(14vh, 94px)') :
-                            (r.touch ? (short ? 'min(20vh, 58px)' : 'min(15vh, 100px)') : (left ? 110 : 180)))}
+                            (r.touch ? (short ? 'min(20vh, 58px)' : 'min(15vh, 100px)') : (left ? 86 : 140)))}
                     logoShadow='rgba(0,0,0,0.6)'
                     fontSize={
                         trailerPeek ? 'clamp(20px, 5vw, 30px)' :
@@ -188,33 +196,43 @@ function MovieHero({
                     />
                 )}
 
-                <HeroActionsRow
-                    // En portrait se deja sin centrar para igualar el bloque de
-                    // la ficha de serie: el blockStyle padre ya centra la caja
-                    // cuando `left` es falso, así que el `justifyContent:center`
-                    // añadía un ancho invisible que subía el borde superior del
-                    // bloque y descolocaba la película respecto a la serie.
-                    center={!isMobilePortrait && !left}
-                    // Con el tráiler en vertical solo se conserva la píldora de
-                    // reproducir: es la acción útil en ese vistazo y el resto
-                    // volvería a ocupar el fotograma.
-                    myList={trailerPeek ? undefined : <MyListButton itemId={movie.id} itemTitle={movie.title} size='sm' />}
-                    more={trailerPeek ? undefined : (
-                        <MoreButton
-                            id={movie.id} size={18} type='movie' itemTitle={movie.title}
-                            queueSubtitle={String(movie.year)}
-                            queuePoster={movie.poster}
-                        />
-                    )}
-                    marginTop={trailerPeek ? 8 : undefined}
-                >
-                    {playButton}
-                </HeroActionsRow>
+                {showActionRow && (
+                    <HeroActionsRow
+                        // En portrait se deja sin centrar para igualar el bloque de
+                        // la ficha de serie: el blockStyle padre ya centra la caja
+                        // cuando `left` es falso, así que el `justifyContent:center`
+                        // añadía un ancho invisible que subía el borde superior del
+                        // bloque y descolocaba la película respecto a la serie.
+                        center={!isMobilePortrait && !left}
+                        more={
+                            <MoreButton
+                                id={movie.id} size={18} type='movie' itemTitle={movie.title}
+                                queueSubtitle={String(movie.year)}
+                                queuePoster={movie.poster}
+                            />
+                        }
+                        marginTop={trailerPeek ? 8 : undefined}
+                    >
+                        {playButton}
+                    </HeroActionsRow>
+                )}
             </div>
 
-            <HeroFloatingPlay visible={floatingPlayVisible}>
-                {playButton}
-            </HeroFloatingPlay>
+            <HeroFloatingPlay
+                visible={showFloatingPlay}
+                overVideo={floatingPlayVisible}
+                play={playButton}
+                more={
+                    <MoreButton
+                        id={movie.id} size={18} type='movie' itemTitle={movie.title}
+                        queueSubtitle={String(movie.year)}
+                        queuePoster={movie.poster}
+                    />
+                }
+                showVolume={showVolumeIcon}
+                muted={trailer.isMuted}
+                onToggleMute={trailer.toggleMute}
+            />
 
             {ctx.menu}
         </HeroFrame>

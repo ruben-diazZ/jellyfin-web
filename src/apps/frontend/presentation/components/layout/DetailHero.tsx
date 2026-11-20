@@ -566,7 +566,7 @@ export function HeroFrame({
                             position: 'absolute', inset: 0, pointerEvents: 'none',
                             // Degradado más agresivo si hay backdropHeight (para fundir con el negro del resto del hero)
                             background: backdropHeight ?
-                                'linear-gradient(to top, #000 0%, rgba(0,0,0,0.8) 15%, transparent 60%)' :
+                                'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.12) 45%, rgba(0,0,0,0.60) 72%, rgba(0,0,0,0.92) 90%, #000 100%)' :
                                 `linear-gradient(to top, rgba(0,0,0,${scrimAlpha}) 0%, rgba(0,0,0,${(scrimAlpha * 0.45).toFixed(2)}) 24%, transparent 56%)`
                         }} />
                     )}
@@ -674,7 +674,7 @@ type GenresProps = {
     fontSize: number;
     marginBottom: number;
     justifyContent: string;
-    /** En portrait mobile: fuerza una sola fila, sin wrap, cortando por overflow. */
+    /** En portrait mobile: mostrar solo los géneros que caben en una línea. */
     singleRow?: boolean;
 };
 
@@ -686,15 +686,16 @@ export function HeroGenres({ genres, navigate, fontSize, marginBottom, justifyCo
             fontFamily: T.ui, fontSize, letterSpacing: 4, textTransform: 'uppercase',
             color: 'rgba(255,255,255,0.7)', marginBottom,
             display: 'flex', gap: 10,
-            flexWrap: singleRow ? 'nowrap' : 'wrap',
+            // flex-wrap: wrap + max-height de una línea: el navegador empuja
+            // los géneros que no caben a la línea 2, y overflow: hidden los
+            // esconde. Ningún JS necesario.
+            flexWrap: 'wrap',
             justifyContent,
-            // En modo una fila: ocultar lo que sobrepase el ancho disponible.
+            maxHeight: singleRow ? '1.5em' : undefined,
             overflow: singleRow ? 'hidden' : undefined,
-            maxWidth: singleRow ? '100%' : undefined,
-            transition: 'all 550ms cubic-bezier(0.25, 1, 0.5, 1)'
         }}>
             {cleanList.map((g, i) => (
-                <span key={g} style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: singleRow ? 0 : undefined }}>
+                <span key={g} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button
                         onClick={(e) => { e.stopPropagation(); navigate({ page: 'genre', genre: g }); }}
                         style={{

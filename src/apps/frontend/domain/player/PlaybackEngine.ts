@@ -63,10 +63,7 @@ export class PlaybackEngine {
 
     async open(itemId: string, opts: { startTicks?: number; title?: string } = {}) {
         if (!this.state.video) return;
-        // `close()` marca `closed` y nada lo reseteaba: al cambiar de item en
-        // /video se reuse la misma instancia (efecto por itemId, sin remount),
-        // así que sin esto el segundo `open()` salía por el guard y no
-        // reproducía nada. Reabrir es exactamente lo que hace `open()`.
+        // close() sets closed=true; must reset it since video el is reused on item changes.
         this.closed = false;
         this.itemId = itemId;
         this.state.title.value = opts.title ?? '';

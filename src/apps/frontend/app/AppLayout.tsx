@@ -33,7 +33,7 @@ export const Component = () => {
         // PWA (solo actúa en mobile/tablet; en desktop todo esto es no-op):
         // captura del prompt de instalación, service worker y clase
         // jfp-standalone cuando corre instalada.
-        initPwa();
+        cleanupRefs.current.push(initPwa());
         void registerServiceWorker();
         cleanupRefs.current.push(watchStandalone());
 

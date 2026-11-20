@@ -17,6 +17,11 @@ export type MediaSegment = {
 
 const KNOWN_KINDS: MediaSegmentKind[] = ['Intro', 'Outro', 'Recap', 'Preview', 'Commercial'];
 
+/** Un segmento es válido si sus límites son finitos y el final supera al inicio. */
+export function isValidSegment(start: number, end: number): boolean {
+    return Number.isFinite(start) && Number.isFinite(end) && end > start;
+}
+
 type JFMediaSegment = {
     Type?: string;
     StartTicks?: number;
@@ -41,8 +46,7 @@ export async function getMediaSegments(itemId: string): Promise<MediaSegment[]> 
             const kind = KNOWN_KINDS.find((k) => k === s.Type) ?? 'Unknown';
             const start = (s.StartTicks ?? 0) / TICKS_PER_SECOND;
             const end = (s.EndTicks ?? 0) / TICKS_PER_SECOND;
-            // Un segmento sin final utilizable no se puede saltar.
-            if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+            if (!isValidSegment(start, end)) return [];
             return [{ kind, start, end }];
         })
         .sort((a, b) => a.start - b.start);
